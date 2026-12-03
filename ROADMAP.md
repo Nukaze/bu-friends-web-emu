@@ -1,0 +1,128 @@
+# BU Friends Web Emulator - Dev Plan & Roadmap
+
+Run the original **BU Friends** desktop app (Python + Tkinter, university project) in a web browser, **unchanged**, by booting a tiny x86 Linux VM inside the page with the [v86](https://github.com/copy/v86) emulator. Hosted for free on Cloudflare Pages.
+
+- Source app: [nukaze/bu-friends](https://github.com/nukaze/bu-friends) @ `302e7df`. It is copied into `app/` without modification (see `app/SOURCE.md`).
+- All data in `app/database/BUFriends.db` is fake demo data.
+
+## 1. Goals and constraints
+
+| # | Constraint | Decision |
+|---|---|---|
+| G1 | Zero change to app code, UI and features | Copy `BUFriends.py`, `assets/` and `database/` verbatim. Fix platform issues with shims outside the app. |
+| G2 | "Emulator" style experience | The v86 x86 emulator (WASM) boots Alpine Linux i386 + Xorg + Python/Tk in the visitor's browser. |
+| G3 | Cost free | Static files only on the Cloudflare Pages free plan. No server or database service. |
+| G4 | Single-player demo is acceptable | Each browser has its own VM and DB copy. Nothing is shared between visitors. |
+| G5 | Visitors sign up themselves | Fake emails ending in `@bumail.net` work, because the app only checks for that substring and does no email verification. |
+
+### Non-goals
+- A multi-user social backend, or a shared DB between visitors.
+- Rewriting the UI in HTML/React.
+- Mobile-first UX. The app is a fixed 900x600 desktop window.
+
+## 2. Architecture
+
+```
+Cloudflare Pages (static, free)
+ ├─ index.html          wrapper page: loader, help, Reset demo
+ ├─ libv86.js, v86.wasm prebuilt v86 runtime (npm "v86")
+ ├─ seabios.bin, vgabios.bin
+ ├─ fs.json             9p filesystem index
+ └─ rootfs-flat/        sha256-named, zstd-compressed files, fetched lazily
+        │
+        ▼  boots inside the visitor's browser
+VM: Alpine Linux 3.21 i386, kernel linux-virt
+ ├─ Xorg (bochs DRM / modesetting, fallback fbdev or vesa) + evdev input
+ ├─ python3, python3-tkinter, py3-pillow, py3-dateutil
+ ├─ fontconfig: "leelawadee" aliased to Noto Sans Thai
+ ├─ sitecustomize.py    shims, outside app code
+ └─ /root/app/          BUFriends.py + assets/ + database/ (unchanged)
+```
+
+### Shims (in `sitecustomize.py`, never in app code)
+
+| Problem on Linux | Shim |
+|---|---|
+| `iconbitmap('.ico')` raises TclError on X11 | Patch both `Wm.wm_iconbitmap` and `Wm.iconbitmap` to ignore `.ico` files |
+| `Image.ANTIALIAS` was removed in Pillow 10 | `Image.ANTIALIAS = Image.LANCZOS` |
+| Mousewheel: the app binds `<MouseWheel>` and uses `delta/120`, but X11 sends `<Button-4>`/`<Button-5>` | When code binds `<MouseWheel>`, also bind Button-4/5 and synthesize `delta = +-120` |
+| Font `leelawadee` is missing | fontconfig alias to Noto Sans Thai |
+
+### Persistence (per browser)
+- On boot, the wrapper page restores `database/BUFriends.db` and `database/sessions.txt` from IndexedDB into the VM using `emulator.create_file()`, before the app starts.
+- While the page runs, it periodically and on `visibilitychange`/`pagehide` runs `sync` in the guest, then calls `emulator.read_file()` and saves both files to IndexedDB.
+- A **Reset demo** button clears IndexedDB and reloads the original DB.
+
+## 3. Phases
+
+Status legend: DONE, IN PROGRESS, TODO.
+
+| Phase | Scope | Gate (stop and report if it fails) | Status |
+|---|---|---|---|
+| P0 | Workspace: vendor v86 @ `3d290f2`, prebuilt `libv86` (npm `v86` 0.5.494), venv + zstandard, Docker i386 check, app copied unchanged (sha256 verified) | Toolchain works | DONE |
+| P1 | Smoke test: Alpine + Xorg + a Tk test window on v86. Check display, click, keyboard, wheel, Thai text | Tk window renders and takes mouse and keyboard input | IN PROGRESS |
+| P2 | Size budget: file count and largest file vs Cloudflare Pages limits | 20,000 files or fewer, 25 MiB per file or less | TODO |
+| P3 | App integration: copy `app/` into image, shims, fonts, autostart X + app at boot | App shows the SignIn screen | TODO |
+| P4 | Full feature test (checklist below) | All items pass | TODO |
+| P5 | Wrapper page: loader/progress, help, IndexedDB persistence, Reset demo. Local test. Optional fast-boot snapshot (decide using measured size) | Works on localhost in Chromium and Firefox | TODO |
+| P6 | Deploy to Cloudflare Pages (`wrangler pages deploy`, direct upload) as project `bu-friends-web-emu` | Public URL works | TODO |
+
+### P4 feature checklist
+- [ ] Sign up with a fake `xx@bumail.net` email and log in
+- [ ] MBTI quiz, then result screen
+- [ ] Pick or remove interest tags
+- [ ] Matching: tag filter, MBTI filter, Random
+- [ ] View another user's profile
+- [ ] Create posts (300 char limit)
+- [ ] Edit profile (display name, bio, tags, MBTI)
+- [ ] Change password, then deactivate account
+- [ ] Report a user
+- [ ] Admin: report queue, ban 7 days, reject, deactivate, search
+- [ ] Mouse-wheel scrolling in all scroll frames
+- [ ] Thai text (MBTI descriptions) renders
+- [ ] Message dialogs and popups position correctly
+- [ ] Data persists across reload, and Reset demo restores the original
+
+## 4. Risks
+
+| Risk | Likelihood | Mitigation |
+|---|---|---|
+| Xorg display under v86 (bochs DRM is untested; Alpine kernels have no vesafb) | Medium | Try in order: modesetting, then fbdev, then vesa. Last resort is a different kernel. |
+| Input devices with mdev (no udev) | Medium | Static evdev InputDevice sections. Fallback is eudev + libinput. |
+| Slow boot (lazy 9p fetch + Xorg start) | High | Fast-boot snapshot via `save_state` if its size fits, and a progress UI. |
+| Too many files for Pages (20k cap) | Low-Med | Strip tests, docs, idlelib, unused locales and fonts. |
+| Tk Thai shaping (combining marks) | Medium | Accept minor glyph issues. Noto Sans Thai is the best available. |
+| Dialogs without a window manager | Medium | Add `twm` if Toplevel or messagebox placement breaks. |
+
+## 5. Repository layout
+
+```
+bu-friends-web-emu/
+├─ app/            original app, unchanged (SOURCE.md records origin)
+├─ vm/             Dockerfile, xorg.conf, sitecustomize.py, fonts.conf, startup scripts, build script
+├─ web/            wrapper page (index.html, persistence JS)
+├─ vendor/         v86 clone + npm runtime (gitignored)
+├─ build/          generated rootfs, fs.json, site output (gitignored)
+└─ ROADMAP.md
+```
+
+Build output is not committed. The site is built locally with Docker and uploaded with `wrangler pages deploy`, because Cloudflare's build environment cannot run Docker.
+
+## 6. Working model
+
+- **Orchestrator:** Claude Opus plans, reviews and integrates. It verifies each phase gate itself before moving on.
+- **Workers:** Claude Sonnet subagents handle independent units (research, builds, test runs), in parallel where they do not depend on each other.
+- Work after the initial commit goes on feature branches with PRs. Merging to `main` happens only after owner review.
+- Deploying needs the owner's Cloudflare login (`wrangler login`).
+
+## 7. Decision log
+
+| Date | Decision |
+|---|---|
+| 2026-12-03 | Rejected Vercel and Cloudflare serverless for the unchanged app, because they have no long-running process, no X server and no persistent disk. |
+| 2026-12-03 | Rejected server-side streaming (Xpra/noVNC), because it needs a server and gives every viewer one shared session. |
+| 2026-12-03 | Chose the v86 in-browser emulator + Cloudflare Pages free: no code change, free, one VM per visitor. |
+| 2026-12-03 | Chose v86 (BSD-2) over WebVM/CheerpX, because CheerpX is proprietary and self-hosting needs a license. |
+| 2026-12-03 | Persistence: IndexedDB per browser + a Reset demo button. |
+| 2026-12-03 | Ship the existing DB as-is (all data is fake). |
+| 2026-12-03 | Fast-boot snapshot: decide after the P1/P2 measurements. |

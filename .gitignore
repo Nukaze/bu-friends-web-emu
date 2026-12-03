@@ -1,0 +1,8 @@
+vendor/
+build/
+.venv/
+node_modules/
+*.tar
+*.bin
+*.zst
+__pycache__/
