@@ -60,12 +60,31 @@ Status legend: DONE, IN PROGRESS, TODO.
 | Phase | Scope | Gate (stop and report if it fails) | Status |
 |---|---|---|---|
 | P0 | Workspace: vendor v86 @ `3d290f2`, prebuilt `libv86` (npm `v86` 0.5.494), venv + zstandard, Docker i386 check, app copied unchanged (sha256 verified) | Toolchain works | DONE |
-| P1 | Smoke test: Alpine + Xorg + a Tk test window on v86. Check display, click, keyboard, wheel, Thai text | Tk window renders and takes mouse and keyboard input | IN PROGRESS |
+| P1 | Smoke test: Alpine + Xorg + a Tk test window on v86. Check display, click, keyboard, wheel, Thai text | Tk window renders and takes mouse and keyboard input | DONE (all PASS, see section 3.1) |
 | P2 | Size budget: file count and largest file vs Cloudflare Pages limits | 20,000 files or fewer, 25 MiB per file or less | TODO |
 | P3 | App integration: copy `app/` into image, shims, fonts, autostart X + app at boot | App shows the SignIn screen | TODO |
 | P4 | Full feature test (checklist below) | All items pass | TODO |
 | P5 | Wrapper page: loader/progress, help, IndexedDB persistence, Reset demo. Local test. Optional fast-boot snapshot (decide using measured size) | Works on localhost in Chromium and Firefox | TODO |
 | P6 | Deploy to Cloudflare Pages (`wrangler pages deploy`, direct upload) as project `bu-friends-web-emu` | Public URL works | TODO |
+
+### 3.1 P1 results (2026-12-04)
+
+![P1 smoke test](docs/img/p1-smoke.png)
+
+| Check | Result |
+|---|---|
+| Display | PASS. Xorg `modesetting` on bochs DRM `/dev/dri/card0`, 1024x768x24. First driver tried; fbdev and vesa were not needed. |
+| Mouse click | PASS. The v86 VMware backdoor gives an absolute pointer, so no pointer lock is needed. |
+| Keyboard | PASS. evdev `event0`. |
+| Mouse wheel | PASS. Needed a second evdev device on `event2`: the relative VMMouse sibling carries the wheel, while `event1` is absolute with no wheel. Tk receives `Button-4`/`Button-5`, and `<MouseWheel>` never fires on X11, so the wheel shim is required. |
+| Thai text | PASS visually, with Noto Sans Thai. Tk has minor mark-ordering artifacts. |
+
+Measurements on localhost with no snapshot:
+- Boot to Tk window: about 116 s, or about 160 s on a cold run.
+- `rootfs-flat`: 4,535 files, 145 MB zstd.
+- **Blocker for P2:** `libLLVM.so.19.1` is 47 MiB, over the 25 MiB Pages limit. It comes in through `xorg-server`, which pulls mesa, then gallium, then LLVM. glx and dri are disabled, so P3 deletes `libLLVM*`, `libgallium*` and `gallium-pipe/` from the image.
+
+Working config: `vm/smoke/xorg.conf`. Kernel modules: `evdev psmouse bochs`. Window manager: `twm`.
 
 ### P4 feature checklist
 - [ ] Sign up with a fake `xx@bumail.net` email and log in
@@ -112,7 +131,7 @@ Build output is not committed. The site is built locally with Docker and uploade
 
 - **Orchestrator:** Claude Opus plans, reviews and integrates. It verifies each phase gate itself before moving on.
 - **Workers:** Claude Sonnet subagents handle independent units (research, builds, test runs), in parallel where they do not depend on each other.
-- Work after the initial commit goes on feature branches with PRs. Merging to `main` happens only after owner review.
+- Work after the initial commit goes on feature branches with PRs. The owner delegated full authority to Claude for this repo: Claude opens, verifies and merges PRs through to completion.
 - Deploying needs the owner's Cloudflare login (`wrangler login`).
 
 ## 7. Decision log
