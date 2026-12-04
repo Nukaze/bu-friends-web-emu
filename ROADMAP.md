@@ -64,7 +64,7 @@ Status legend: DONE, IN PROGRESS, TODO.
 | P2 | Size budget: file count and largest file vs Cloudflare Pages limits | 20,000 files or fewer, 25 MiB per file or less | DONE (4,715 files, largest 7.6 MB, 81 MB total) |
 | P3 | App integration: copy `app/` into image, shims, fonts, autostart X + app at boot | App shows the SignIn screen | DONE (see section 3.2) |
 | P4 | Full feature test (checklist below) | All items pass | TODO |
-| P5 | Wrapper page: loader/progress, help, IndexedDB persistence, Reset demo. Local test. Optional fast-boot snapshot (decide using measured size) | Works on localhost in Chromium and Firefox | TODO |
+| P5 | Wrapper page: loader/progress, help, IndexedDB persistence, Reset demo. Local test. Optional fast-boot snapshot (decide using measured size) | Works on localhost in Chromium and Firefox | IN PROGRESS (wrapper merged; snapshot + Firefox pending) |
 | P6 | Deploy to Cloudflare Pages (`wrangler pages deploy`, direct upload) as project `bu-friends-web-emu` | Public URL works | TODO |
 
 ### 3.1 P1 results (2026-12-04)

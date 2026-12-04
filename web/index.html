@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BU Friends - Web Emulator</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <h1>BU Friends <span class="sub">Web Emulator</span></h1>
+  <div class="spacer"></div>
+  <span id="save-status" class="chip" title="Browser persistence status">Persistence: starting...</span>
+  <button id="btn-help" type="button">Help</button>
+  <button id="btn-reset" type="button" class="danger">Reset demo</button>
+</header>
+
+<div id="notice" class="notice" hidden></div>
+<p id="mobile-note" class="mobile-note">This demo emulates a desktop PC and a 1024x768 screen. It works best on a desktop browser with a mouse and keyboard.</p>
+
+<main id="main">
+  <div id="stage">
+    <div id="screen_container"><div class="textmode"></div><canvas></canvas></div>
+    <div id="loader" role="status" aria-live="polite">
+      <div class="card">
+        <h2 id="loader-title">Starting the virtual computer</h2>
+        <ol id="stages">
+          <li data-stage="download"><span class="dot"></span>Downloading runtime</li>
+          <li data-stage="boot"><span class="dot"></span>Booting Linux</li>
+          <li data-stage="app"><span class="dot"></span>Starting X and the app</li>
+        </ol>
+        <div class="bar"><div id="bar-fill"></div></div>
+        <p id="loader-detail" class="detail">Preparing...</p>
+        <p class="detail">Elapsed: <b id="elapsed">0:00</b></p>
+        <p id="loader-msg" class="msg">An entire PC is booting inside your browser. The first start takes about 2 minutes, later visits are faster because files are cached. Please keep this tab open.</p>
+        <button id="btn-skip" type="button" hidden>Hide this overlay</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>All data stays in your browser.</span>
+  <span class="dotsep">-</span>
+  <a href="https://github.com/nukaze/bu-friends" target="_blank" rel="noopener">Original repo</a>
+</footer>
+
+<dialog id="help">
+  <form method="dialog"><button class="close" aria-label="Close">Close</button></form>
+  <h2>About this demo</h2>
+  <p>BU Friends is a university project: a social app for finding friends by interests and MBTI personality, written in Python with Tkinter. This page runs the <b>original desktop app, unchanged</b>, inside an x86 PC emulator that runs entirely in your browser.</p>
+  <h3>How to use</h3>
+  <ul>
+    <li>Wait for the boot to finish (about 2 minutes the first time).</li>
+    <li>Click <b>Sign up</b> in the app window and use any fake email ending in <code>@bumail.net</code>, for example <code>demo1@bumail.net</code>. No verification email is sent.</li>
+    <li>Choose a password of at least 8 characters with both letters and digits.</li>
+    <li>Click inside the screen to use the mouse and keyboard. The sample database already contains fake users to match with.</li>
+    <li><b>Reset demo</b> wipes your saved data in this browser and reloads the original database.</li>
+  </ul>
+  <h3>Privacy</h3>
+  <p>Everything runs on your device. The database lives inside the emulated PC and a copy is saved in your browser's IndexedDB so it survives page reloads. Nothing is uploaded to any server, and other visitors never see your data. Private browsing windows cannot keep the copy after you close them.</p>
+  <h3>Credits</h3>
+  <ul>
+    <li>Original app: <a href="https://github.com/nukaze/bu-friends" target="_blank" rel="noopener">github.com/nukaze/bu-friends</a></li>
+    <li>Emulator: <a href="https://github.com/copy/v86" target="_blank" rel="noopener">v86</a> (BSD-2-Clause)</li>
+    <li>Guest OS: Alpine Linux, with Python/Tk</li>
+  </ul>
+</dialog>
+
+<script src="libv86.js"></script>
+<script src="persist.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
