@@ -1,0 +1,8 @@
+{
+  "name": "bu-friends-web-emu-deploy",
+  "private": true,
+  "description": "Pins wrangler for deploying the static site to Cloudflare Pages",
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}

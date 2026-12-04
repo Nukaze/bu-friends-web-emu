@@ -1,0 +1,33 @@
+# Cloudflare Pages _headers (applies to static assets only).
+# Syntax and limits: https://developers.cloudflare.com/pages/configuration/headers/
+# Pages default for assets: "Cache-Control: public, max-age=0, must-revalidate" plus ETag
+# (https://developers.cloudflare.com/pages/configuration/serving-pages/).
+# Repeated Cache-Control values are JOINED, so we detach the default first ("! Cache-Control").
+#
+# SharedArrayBuffer / COOP / COEP: NOT needed. v86 source (3d290f2) has no
+# SharedArrayBuffer or crossOriginIsolated usage, so no isolation headers are set.
+#
+# Content-Encoding: we never set it. *.zst files are raw zstd bytes that v86 decompresses
+# itself (WASM zstd in starter.js). "no-transform" asks CDNs/proxies not to recode them.
+
+# Lazily fetched rootfs chunks: file names are content hashes (sha256 prefix), so they are immutable.
+/rootfs-flat/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable, no-transform
+  X-Content-Type-Options: nosniff
+
+# v86 runtime and BIOS images. Not content-hashed, so 1 day (not immutable) to allow updates.
+/v86.wasm
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, no-transform
+
+/seabios.bin
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, no-transform
+
+/vgabios.bin
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, no-transform
+
+# index.html, libv86.js and fs.json keep the Pages default (always revalidate via ETag -> 304),
+# so a new deploy is picked up immediately and fs.json always matches rootfs-flat/.
