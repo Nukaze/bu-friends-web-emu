@@ -1,0 +1,4 @@
+# Minimal twm config: place every window without interactive placement.
+RandomPlacement
+UsePPosition "on"
+NoGrabServer

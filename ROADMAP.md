@@ -61,8 +61,8 @@ Status legend: DONE, IN PROGRESS, TODO.
 |---|---|---|---|
 | P0 | Workspace: vendor v86 @ `3d290f2`, prebuilt `libv86` (npm `v86` 0.5.494), venv + zstandard, Docker i386 check, app copied unchanged (sha256 verified) | Toolchain works | DONE |
 | P1 | Smoke test: Alpine + Xorg + a Tk test window on v86. Check display, click, keyboard, wheel, Thai text | Tk window renders and takes mouse and keyboard input | DONE (all PASS, see section 3.1) |
-| P2 | Size budget: file count and largest file vs Cloudflare Pages limits | 20,000 files or fewer, 25 MiB per file or less | TODO |
-| P3 | App integration: copy `app/` into image, shims, fonts, autostart X + app at boot | App shows the SignIn screen | TODO |
+| P2 | Size budget: file count and largest file vs Cloudflare Pages limits | 20,000 files or fewer, 25 MiB per file or less | DONE (4,715 files, largest 7.6 MB, 81 MB total) |
+| P3 | App integration: copy `app/` into image, shims, fonts, autostart X + app at boot | App shows the SignIn screen | DONE (see section 3.2) |
 | P4 | Full feature test (checklist below) | All items pass | TODO |
 | P5 | Wrapper page: loader/progress, help, IndexedDB persistence, Reset demo. Local test. Optional fast-boot snapshot (decide using measured size) | Works on localhost in Chromium and Firefox | TODO |
 | P6 | Deploy to Cloudflare Pages (`wrangler pages deploy`, direct upload) as project `bu-friends-web-emu` | Public URL works | TODO |
@@ -85,6 +85,24 @@ Measurements on localhost with no snapshot:
 - **Blocker for P2:** `libLLVM.so.19.1` is 47 MiB, over the 25 MiB Pages limit. It comes in through `xorg-server`, which pulls mesa, then gallium, then LLVM. glx and dri are disabled, so P3 deletes `libLLVM*`, `libgallium*` and `gallium-pipe/` from the image.
 
 Working config: `vm/smoke/xorg.conf`. Kernel modules: `evdev psmouse bochs`. Window manager: `twm`.
+
+### 3.2 P2/P3 results (2026-12-05)
+
+![P3 SignIn](docs/img/p3-signin.png)
+
+- **Unchanged app.** The real app boots to SignIn with every asset. `app/BUFriends.py` sha256 is unchanged, and `/root/app.log` shows no traceback.
+- **Slimmed image:** LLVM, gallium, DRI, GL, Vulkan, Python tests, idlelib, docs and locales are stripped.
+  - Alpine's `libgbm` hard-links gallium, so it is replaced by a no-op stub `libgbm.so.1`, built in a multi-stage Docker step from the real export list.
+  - `modesetting_drv.so` needs the symbols but never calls them, because glamor is off.
+  - The build fails if `ldd` on Xorg or modesetting reports a missing library.
+- **Shims** (`vm/sitecustomize.py`):
+  - `iconbitmap(.ico)` is ignored.
+  - `Image.ANTIALIAS` is aliased to `LANCZOS`.
+  - A `<MouseWheel>` binding also binds Button-4/5 with delta +-120, and unbind is mirrored.
+  - A `BUFRIENDS-READY` serial marker is printed when mainloop starts.
+- **Fonts:** `leelawadee` is mapped to Noto Sans, then Noto Sans Thai.
+- **Boot to ready:** 156-182 s locally with no snapshot.
+- **Notes for the wrapper:** `#screen_container` must be exactly the canvas size (`inline-block`), or mouse coordinates shift. Playwright `keyboard.type` drops Shift, so the harness presses it explicitly.
 
 ### P4 feature checklist
 - [ ] Sign up with a fake `xx@bumail.net` email and log in
