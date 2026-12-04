@@ -1,0 +1,21 @@
+<!doctype html>
+<title>BU Friends emu test</title>
+<script src="libv86.js"></script>
+<body style="background:#222;margin:0">
+<div id="screen_container" style="display:inline-block"><div style="white-space:pre;font:14px monospace;line-height:14px;color:#ccc"></div><canvas></canvas></div>
+<script>
+window.serialLog = "";
+window.emulator = new V86({
+  wasm_path: "v86.wasm",
+  memory_size: 512*1024*1024,
+  vga_memory_size: 8*1024*1024,
+  screen_container: document.getElementById("screen_container"),
+  bios: {url: "seabios.bin"},
+  vga_bios: {url: "vgabios.bin"},
+  filesystem: {baseurl: "../rootfs-flat/", basefs: "../fs.json"},
+  autostart: true,
+  bzimage_initrd_from_filesystem: true,
+  cmdline: "rw root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose modules=virtio_pci tsc=reliable",
+});
+emulator.add_listener("serial0-output-byte", function(b){ window.serialLog += String.fromCharCode(b); });
+</script>
