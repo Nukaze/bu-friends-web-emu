@@ -1,0 +1,49 @@
+<!doctype html>
+<title>BU Friends emu restore test</title>
+<script src="libv86.js"></script>
+<body style="background:#222;margin:0">
+<div id="screen_container" style="display:inline-block"><div style="white-space:pre;font:14px monospace;line-height:14px;color:#ccc"></div><canvas></canvas></div>
+<script>
+// Test page for snapshot restore. Query: state=<url> mem=<MB> mode=wait|ready parts=<N> inject=0|1
+// mode=wait : autostart:false, create_file DB+sessions, create /tmp/restore.done, run()  (P5 contract design)
+// mode=ready: autostart:true, plain restore of a post-READY snapshot
+window.serialLog = ""; window.t = {};
+const q = new URLSearchParams(location.search);
+const mem = +(q.get("mem") || 256), mode = q.get("mode") || "wait", parts = +(q.get("parts") || 0);
+const state = q.get("state"), inject = q.get("inject") === "1";
+const ms = () => Math.round(performance.now());
+(async () => {
+  let initial_state;
+  if (state) {
+    if (parts) {                       // chunked: fetch N parts, concat into one ArrayBuffer
+      const bufs = await Promise.all(Array.from({length: parts}, (_, i) =>
+        fetch(`${state}.${String(i).padStart(3, "0")}`).then(r => r.arrayBuffer())));
+      const all = new Uint8Array(bufs.reduce((a, b) => a + b.byteLength, 0));
+      let o = 0; for (const b of bufs) { all.set(new Uint8Array(b), o); o += b.byteLength; }
+      initial_state = { buffer: all.buffer };
+    } else initial_state = { url: state };
+  }
+  t.fetched = ms();
+  window.emulator = new V86({
+    wasm_path: "v86.wasm", memory_size: mem*1024*1024, vga_memory_size: 8*1024*1024,
+    screen_container: document.getElementById("screen_container"),
+    bios: {url: "seabios.bin"}, vga_bios: {url: "vgabios.bin"},
+    filesystem: {baseurl: "../rootfs-flat/", basefs: "../fs.json"},
+    autostart: mode === "ready", bzimage_initrd_from_filesystem: true,
+    cmdline: "rw root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose modules=virtio_pci tsc=reliable",
+    initial_state,
+  });
+  emulator.add_listener("serial0-output-byte", b => { window.serialLog += String.fromCharCode(b); });
+  emulator.add_listener("emulator-loaded", async () => {
+    t.loaded = ms();
+    if (mode === "wait") {
+      if (inject) {
+        for (const [n, p] of [["BUFriends.db", "/root/app/database/BUFriends.db"], ["sessions.txt", "/root/app/database/sessions.txt"]])
+          await emulator.create_file(p, new Uint8Array(await (await fetch("inject/" + n)).arrayBuffer()));
+      }
+      await emulator.create_file("/tmp/restore.done", new TextEncoder().encode("restored=" + (inject ? 2 : 0)));
+      t.run = ms(); emulator.run();
+    }
+  });
+})();
+</script>
