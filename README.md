@@ -48,4 +48,4 @@ See [deploy/README.md](deploy/README.md). Short version: `npx wrangler login`, t
 - Hosted on Cloudflare Pages
 
 ## License
-TODO: owner to choose a license for the wrapper code in this repo. The original app keeps its own terms; v86 stays under BSD-2-Clause.
+[MIT](LICENSE) - Copyright (c) 2026 Nukaze. Third-party components bundled into the built site keep their own licenses: v86 (BSD-2-Clause), Alpine Linux packages (various open-source licenses).
