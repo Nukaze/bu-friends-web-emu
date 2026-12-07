@@ -63,7 +63,7 @@ Status legend: DONE, IN PROGRESS, TODO.
 | P1 | Smoke test: Alpine + Xorg + a Tk test window on v86. Check display, click, keyboard, wheel, Thai text | Tk window renders and takes mouse and keyboard input | DONE (all PASS, see section 3.1) |
 | P2 | Size budget: file count and largest file vs Cloudflare Pages limits | 20,000 files or fewer, 25 MiB per file or less | DONE (4,715 files, largest 7.6 MB, 81 MB total) |
 | P3 | App integration: copy `app/` into image, shims, fonts, autostart X + app at boot | App shows the SignIn screen | DONE (see section 3.2) |
-| P4 | Full feature test (checklist below) | All items pass | TODO |
+| P4 | Full feature test (checklist below) | All items pass | DONE (13/13 PASS, reload persistence in final rehearsal; see tests/e2e/p4-results.md) |
 | P5 | Wrapper page: loader/progress, help, IndexedDB persistence, Reset demo. Local test. Optional fast-boot snapshot (decide using measured size) | Works on localhost in Chromium and Firefox | IN PROGRESS (wrapper merged; snapshot + Firefox pending) |
 | P6 | Deploy to Cloudflare Pages (`wrangler pages deploy`, direct upload) as project `bu-friends-web-emu` | Public URL works | TODO |
 
@@ -104,20 +104,32 @@ Working config: `vm/smoke/xorg.conf`. Kernel modules: `evdev psmouse bochs`. Win
 - **Boot to ready:** 156-182 s locally with no snapshot.
 - **Notes for the wrapper:** `#screen_container` must be exactly the canvas size (`inline-block`), or mouse coordinates shift. Playwright `keyboard.type` drops Shift, so the harness presses it explicitly.
 
+### 3.3 P4 results (2026-12-08)
+
+![Thai MBTI popup](docs/img/p4-mbti-thai.png)
+
+Every feature works with the app unchanged; details and evidence are in `tests/e2e/p4-results.md`.
+- **Environment fix:** `NoTitleFocus` in `.twmrc`. With it, Enter and Esc reach messageboxes under twm's focus-follows-pointer.
+- **Known quirks:**
+  - The wheel needs the pointer to re-enter the screen after a page switch. The app binds the wheel on `<Enter>`.
+  - Emulated PBKDF2 makes sign-up, login and password change take 5-40 s.
+  - The admin Reject button sits at the bottom edge.
+- **Original-app behavior kept as-is:** the 299-char post limit, the whitespace-only bio crash, and `TclError` log lines after the Matching rebuild.
+
 ### P4 feature checklist
-- [ ] Sign up with a fake `xx@bumail.net` email and log in
-- [ ] MBTI quiz, then result screen
-- [ ] Pick or remove interest tags
-- [ ] Matching: tag filter, MBTI filter, Random
-- [ ] View another user's profile
-- [ ] Create posts (300 char limit)
-- [ ] Edit profile (display name, bio, tags, MBTI)
-- [ ] Change password, then deactivate account
-- [ ] Report a user
-- [ ] Admin: report queue, ban 7 days, reject, deactivate, search
-- [ ] Mouse-wheel scrolling in all scroll frames
-- [ ] Thai text (MBTI descriptions) renders
-- [ ] Message dialogs and popups position correctly
+- [x] Sign up with a fake `xx@bumail.net` email and log in
+- [x] MBTI quiz, then result screen
+- [x] Pick or remove interest tags
+- [x] Matching: tag filter, MBTI filter, Random
+- [x] View another user's profile
+- [x] Create posts (300 char limit)
+- [x] Edit profile (display name, bio, tags, MBTI)
+- [x] Change password, then deactivate account
+- [x] Report a user
+- [x] Admin: report queue, ban 7 days, reject, deactivate, search
+- [x] Mouse-wheel scrolling in all scroll frames
+- [x] Thai text (MBTI descriptions) renders
+- [x] Message dialogs and popups position correctly
 - [ ] Data persists across reload, and Reset demo restores the original
 
 ## 4. Risks

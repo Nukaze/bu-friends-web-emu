@@ -11,12 +11,12 @@
   ],
   "formula": "guestX = appX + 64 ; guestY = appY + 55",
   "evidence": "p3-signin.png: twm title bar y=36..54, client area x=64..963 y=55..654 (SignIn right pane starts exactly at y=55; SignUp entry place(280,150) appears at guest (344,205)).",
-  "status": "validated on 2 screens; re-verify at run start with calibrate() (scan for the first non-black column/row) because twm border width may differ for transient dialogs",
+  "status": "CAL-1 PASS: client area origin (64,55) measured on SignIn, SignUp, dialogs centred over it",
   "dialogs": "Tk messageboxes are separate toplevels with their own twm title bar; their client origin is unknown until a screenshot is taken"
  },
  "scroll": {
   "notchPx": 60,
-  "note": "ScrollFrame.on_mousewheel scrolls int(-delta/120) 'units' per Button-4/5 event (shim gives +-120). canvas yscrollincrement=0 so 1 unit = 1/10 of canvas height = 60 px. ASSUMPTION: one Playwright mouse.wheel() call = one v86 wheel event = one notch. calibrate()",
+  "note": "CAL-2 PASS: one Playwright mouse.wheel(0,+-120) = one Tk wheel event = 60 px. Wheel only reaches a ScrollFrame after the pointer ENTERS its canvas: leave the app window and come back after every screen switch.",
   "scrollable": "only when interior.winfo_height() > root.winfo_height()"
  },
  "screens": {
@@ -256,7 +256,7 @@
     "y": 0,
     "type": "anchor",
     "conf": "calib",
-    "note": "user tab = Button image 820x180, band color (230,238,253). Tab frames are centered inside usersFrame (expand=1 inside a 6000 px canvas) so first-tab y is NOT predictable: locate with findColor([230,238,253]) after scrolling. Tab pitch ~226 px",
+    "note": "CAL P4: first user tab band starts at app y=102 at scroll 0 (NOT centred in a 6000 px parcel), left edge app x=38, height ~178, pitch 224. Detect by runsV on guest column 110 colour (230,238,253).",
     "scroll": true
    },
    "tab_next_rel": {
@@ -273,509 +273,511 @@
     "conf": "calib",
     "note": "when <7 results, disabled blank tabs with text 'Search results only include your filter MBTi & Tags visible to You.'",
     "scroll": true
+   },
+   "tab_band_left": {
+    "x": 38,
+    "y": 102,
+    "type": "anchor",
+    "conf": "calibrated",
+    "note": "first band top-left (scroll 0)"
    }
   },
   "Matching.filter": {
    "mbti_INTJ": {
-    "x": 155,
-    "y": 179,
+    "x": 153,
+    "y": 185,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 0 col 0; Button image 140x50, toggles selected color; commands selection_tag('INTJ', letterGroup)"
    },
    "mbti_INTP": {
-    "x": 333,
-    "y": 179,
+    "x": 355,
+    "y": 185,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 0 col 1; Button image 140x50, toggles selected color; commands selection_tag('INTP', letterGroup)"
    },
    "mbti_ENTJ": {
-    "x": 511,
-    "y": 179,
+    "x": 557,
+    "y": 185,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 0 col 2; Button image 140x50, toggles selected color; commands selection_tag('ENTJ', letterGroup)"
    },
    "mbti_ENTP": {
-    "x": 689,
-    "y": 179,
+    "x": 759,
+    "y": 185,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 0 col 3; Button image 140x50, toggles selected color; commands selection_tag('ENTP', letterGroup)"
    },
    "mbti_INFJ": {
-    "x": 155,
-    "y": 251,
+    "x": 153,
+    "y": 267,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 1 col 0; Button image 140x50, toggles selected color; commands selection_tag('INFJ', letterGroup)"
    },
    "mbti_INFP": {
-    "x": 333,
-    "y": 251,
+    "x": 355,
+    "y": 267,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 1 col 1; Button image 140x50, toggles selected color; commands selection_tag('INFP', letterGroup)"
    },
    "mbti_ENFJ": {
-    "x": 511,
-    "y": 251,
+    "x": 557,
+    "y": 267,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 1 col 2; Button image 140x50, toggles selected color; commands selection_tag('ENFJ', letterGroup)"
    },
    "mbti_ENFP": {
-    "x": 689,
-    "y": 251,
+    "x": 759,
+    "y": 267,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 1 col 3; Button image 140x50, toggles selected color; commands selection_tag('ENFP', letterGroup)"
    },
    "mbti_ISTJ": {
-    "x": 155,
-    "y": 323,
+    "x": 153,
+    "y": 349,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 2 col 0; Button image 140x50, toggles selected color; commands selection_tag('ISTJ', letterGroup)"
    },
    "mbti_ISFJ": {
-    "x": 333,
-    "y": 323,
+    "x": 355,
+    "y": 349,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 2 col 1; Button image 140x50, toggles selected color; commands selection_tag('ISFJ', letterGroup)"
    },
    "mbti_ESTJ": {
-    "x": 511,
-    "y": 323,
+    "x": 557,
+    "y": 349,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 2 col 2; Button image 140x50, toggles selected color; commands selection_tag('ESTJ', letterGroup)"
    },
    "mbti_ESFJ": {
-    "x": 689,
-    "y": 323,
+    "x": 759,
+    "y": 349,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 2 col 3; Button image 140x50, toggles selected color; commands selection_tag('ESFJ', letterGroup)"
    },
    "mbti_ISTP": {
-    "x": 155,
-    "y": 395,
+    "x": 153,
+    "y": 431,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 3 col 0; Button image 140x50, toggles selected color; commands selection_tag('ISTP', letterGroup)"
    },
    "mbti_ISFP": {
-    "x": 333,
-    "y": 395,
+    "x": 355,
+    "y": 431,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 3 col 1; Button image 140x50, toggles selected color; commands selection_tag('ISFP', letterGroup)"
    },
    "mbti_ESTP": {
-    "x": 511,
-    "y": 395,
+    "x": 557,
+    "y": 431,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 3 col 2; Button image 140x50, toggles selected color; commands selection_tag('ESTP', letterGroup)"
    },
    "mbti_ESFP": {
-    "x": 689,
-    "y": 395,
+    "x": 759,
+    "y": 431,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "grid row 3 col 3; Button image 140x50, toggles selected color; commands selection_tag('ESFP', letterGroup)"
    },
    "tag_1_SEM": {
-    "x": 155,
-    "y": 485,
+    "x": 153,
+    "y": 531,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 1 'SEM'; grid row 0 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 1; tag grid row 0 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": false
    },
    "tag_2_DMC": {
-    "x": 333,
-    "y": 485,
+    "x": 355,
+    "y": 531,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 2 'DMC'; grid row 0 col 1; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 2; tag grid row 0 col 1; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": false
    },
    "tag_3_LAW": {
-    "x": 511,
-    "y": 485,
+    "x": 557,
+    "y": 531,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 3 'LAW'; grid row 0 col 2; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 3; tag grid row 0 col 2; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": false
    },
    "tag_4_CA": {
-    "x": 689,
-    "y": 485,
+    "x": 759,
+    "y": 531,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 4 'CA'; grid row 0 col 3; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 4; tag grid row 0 col 3; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": false
    },
    "tag_5_BA": {
-    "x": 155,
-    "y": 557,
+    "x": 153,
+    "y": 613,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 5 'BA'; grid row 1 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
-    "scroll": false
+    "conf": "calibrated",
+    "note": "Tid 5; tag grid row 1 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
+    "scroll": true
    },
    "tag_6_AC": {
-    "x": 333,
-    "y": 557,
+    "x": 355,
+    "y": 613,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 6 'AC'; grid row 1 col 1; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
-    "scroll": false
+    "conf": "calibrated",
+    "note": "Tid 6; tag grid row 1 col 1; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
+    "scroll": true
    },
    "tag_7_HTM": {
-    "x": 511,
-    "y": 557,
+    "x": 557,
+    "y": 613,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 7 'HTM'; grid row 1 col 2; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
-    "scroll": false
+    "conf": "calibrated",
+    "note": "Tid 7; tag grid row 1 col 2; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
+    "scroll": true
    },
    "tag_8_EN": {
-    "x": 689,
-    "y": 557,
+    "x": 759,
+    "y": 613,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 8 'EN'; grid row 1 col 3; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
-    "scroll": false
+    "conf": "calibrated",
+    "note": "Tid 8; tag grid row 1 col 3; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
+    "scroll": true
    },
    "tag_9_FAB": {
-    "x": 155,
-    "y": 629,
+    "x": 153,
+    "y": 695,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 9 'FAB'; grid row 2 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 9; tag grid row 2 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_10_Arch": {
-    "x": 333,
-    "y": 629,
+    "x": 355,
+    "y": 695,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 10 'Arch'; grid row 2 col 1; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 10; tag grid row 2 col 1; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_11_ITI": {
-    "x": 511,
-    "y": 629,
+    "x": 557,
+    "y": 695,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 11 'ITI'; grid row 2 col 2; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 11; tag grid row 2 col 2; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_12_Econ": {
-    "x": 689,
-    "y": 629,
+    "x": 759,
+    "y": 695,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 12 'Econ'; grid row 2 col 3; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 12; tag grid row 2 col 3; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_13_BUI": {
-    "x": 155,
-    "y": 701,
+    "x": 153,
+    "y": 777,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 13 'BUI'; grid row 3 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 13; tag grid row 3 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_14_BUCI": {
-    "x": 333,
-    "y": 701,
+    "x": 355,
+    "y": 777,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 14 'BUCI'; grid row 3 col 1; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 14; tag grid row 3 col 1; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_15_Movies": {
-    "x": 511,
-    "y": 701,
+    "x": 557,
+    "y": 777,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 15 'Movies'; grid row 3 col 2; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 15; tag grid row 3 col 2; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_16_Anime": {
-    "x": 689,
-    "y": 701,
+    "x": 759,
+    "y": 777,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 16 'Anime'; grid row 3 col 3; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 16; tag grid row 3 col 3; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_17_Sports": {
-    "x": 155,
-    "y": 773,
+    "x": 153,
+    "y": 859,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 17 'Sports'; grid row 4 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 17; tag grid row 4 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_18_Gamer": {
-    "x": 333,
-    "y": 773,
+    "x": 355,
+    "y": 859,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 18 'Gamer'; grid row 4 col 1; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 18; tag grid row 4 col 1; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_19_Readings": {
-    "x": 511,
-    "y": 773,
+    "x": 557,
+    "y": 859,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 19 'Readings'; grid row 4 col 2; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 19; tag grid row 4 col 2; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_20_Coding": {
-    "x": 689,
-    "y": 773,
+    "x": 759,
+    "y": 859,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 20 'Coding'; grid row 4 col 3; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 20; tag grid row 4 col 3; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_21_Musics": {
-    "x": 155,
-    "y": 845,
+    "x": 153,
+    "y": 941,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 21 'Musics'; grid row 5 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 21; tag grid row 5 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_22_K-pop": {
-    "x": 333,
-    "y": 845,
+    "x": 355,
+    "y": 941,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 22 'K-pop'; grid row 5 col 1; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 22; tag grid row 5 col 1; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_23_J-pop": {
-    "x": 511,
-    "y": 845,
+    "x": 557,
+    "y": 941,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 23 'J-pop'; grid row 5 col 2; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 23; tag grid row 5 col 2; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_24_T-pop": {
-    "x": 689,
-    "y": 845,
+    "x": 759,
+    "y": 941,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 24 'T-pop'; grid row 5 col 3; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 24; tag grid row 5 col 3; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_25_Series": {
-    "x": 155,
-    "y": 917,
+    "x": 153,
+    "y": 1023,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 25 'Series'; grid row 6 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 25; tag grid row 6 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_26_Netflix": {
-    "x": 333,
-    "y": 917,
+    "x": 355,
+    "y": 1023,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 26 'Netflix'; grid row 6 col 1; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 26; tag grid row 6 col 1; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_27_Study": {
-    "x": 511,
-    "y": 917,
+    "x": 557,
+    "y": 1023,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 27 'Study'; grid row 6 col 2; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 27; tag grid row 6 col 2; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_28_Learnner": {
-    "x": 689,
-    "y": 917,
+    "x": 759,
+    "y": 1023,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 28 'Learnner'; grid row 6 col 3; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 28; tag grid row 6 col 3; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_29_Geek": {
-    "x": 155,
-    "y": 989,
+    "x": 153,
+    "y": 1105,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 29 'Geek'; grid row 7 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 29; tag grid row 7 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_30_Programming": {
-    "x": 333,
-    "y": 989,
+    "x": 355,
+    "y": 1105,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 30 'Programming'; grid row 7 col 1; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 30; tag grid row 7 col 1; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_31_BlockChain": {
-    "x": 511,
-    "y": 989,
+    "x": 557,
+    "y": 1105,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 31 'BlockChain'; grid row 7 col 2; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 31; tag grid row 7 col 2; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_32_Crypto": {
-    "x": 689,
-    "y": 989,
+    "x": 759,
+    "y": 1105,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 32 'Crypto'; grid row 7 col 3; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 32; tag grid row 7 col 3; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_33_Shabu_Lover": {
-    "x": 155,
-    "y": 1061,
+    "x": 153,
+    "y": 1187,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 33 'Shabu Lover'; grid row 8 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 33; tag grid row 8 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_34_Foodie": {
-    "x": 333,
-    "y": 1061,
+    "x": 355,
+    "y": 1187,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 34 'Foodie'; grid row 8 col 1; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 34; tag grid row 8 col 1; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_35_Clubbing": {
-    "x": 511,
-    "y": 1061,
+    "x": 557,
+    "y": 1187,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 35 'Clubbing '; grid row 8 col 2; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 35; tag grid row 8 col 2; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_36_Cosplay": {
-    "x": 689,
-    "y": 1061,
+    "x": 759,
+    "y": 1187,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 36 'Cosplay'; grid row 8 col 3; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 36; tag grid row 8 col 3; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_37_Travel_Lover": {
-    "x": 155,
-    "y": 1133,
+    "x": 153,
+    "y": 1269,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 37 'Travel Lover'; grid row 9 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 37; tag grid row 9 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_38_Basketball": {
-    "x": 333,
-    "y": 1133,
+    "x": 355,
+    "y": 1269,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 38 'Basketball'; grid row 9 col 1; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 38; tag grid row 9 col 1; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_39_Skateboard": {
-    "x": 511,
-    "y": 1133,
+    "x": 557,
+    "y": 1269,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 39 'Skateboard'; grid row 9 col 2; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 39; tag grid row 9 col 2; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_40_Cafe-hopping": {
-    "x": 689,
-    "y": 1133,
+    "x": 759,
+    "y": 1269,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 40 'Cafe-hopping'; grid row 9 col 3; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 40; tag grid row 9 col 3; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_41_Working-out": {
-    "x": 155,
-    "y": 1205,
+    "x": 153,
+    "y": 1351,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 41 'Working-out'; grid row 10 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 41; tag grid row 10 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_42_Outdoors": {
-    "x": 333,
-    "y": 1205,
+    "x": 355,
+    "y": 1351,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 42 'Outdoors '; grid row 10 col 1; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 42; tag grid row 10 col 1; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_43_Indoors": {
-    "x": 511,
-    "y": 1205,
+    "x": 557,
+    "y": 1351,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 43 'Indoors'; grid row 10 col 2; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 43; tag grid row 10 col 2; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_44_Dog-Lover": {
-    "x": 689,
-    "y": 1205,
+    "x": 759,
+    "y": 1351,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 44 'Dog-Lover'; grid row 10 col 3; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 44; tag grid row 10 col 3; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "tag_45_Cat-Lover": {
-    "x": 155,
-    "y": 1277,
+    "x": 153,
+    "y": 1433,
     "type": "button",
-    "conf": "est",
-    "note": "Tid 45 'Cat-Lover'; grid row 11 col 0; content y (scroll >0 needed for rows>=1: viewport y = y - scrollY)",
+    "conf": "calibrated",
+    "note": "Tid 45; tag grid row 11 col 0; content y at scroll 0 (pitch 82); CAL P4: measured on screenshot",
     "scroll": true
    },
    "btn_match": {
-    "x": 479,
-    "y": 1385,
+    "x": 464,
+    "y": 1547,
     "type": "button",
-    "conf": "est",
-    "note": "'Match!!' buttonRaw 277x76, bottom row of panel (content y ~1385). locate with findColor([87,80,218]) after scrolling",
-    "scroll": true
+    "conf": "calibrated",
+    "scroll": true,
+    "note": "Match!! content y (scroll 0). Reach with 20 wheel notches: then viewport (464,347)"
    },
    "btn_random": {
-    "x": 245,
-    "y": 1385,
+    "x": 204,
+    "y": 1547,
     "type": "button",
-    "conf": "est",
-    "note": "'Random!' buttonDice 149x48 green (59,213,130): findColor anchor",
-    "scroll": true
+    "conf": "calibrated",
+    "scroll": true,
+    "note": "Random! content y"
    },
    "btn_close": {
-    "x": 759,
-    "y": 1385,
-    "type": "label",
-    "conf": "est",
-    "note": "closeGrey 50x50 Label bound <Button-1>, hover turns red",
-    "events": [
-     "<Button-1>",
-     "<Enter>",
-     "<Leave>"
-    ],
-    "scroll": true
+    "x": 770,
+    "y": 1547,
+    "type": "button",
+    "conf": "calibrated",
+    "scroll": true,
+    "note": "grey X, closes panel"
    }
   },
   "ProfileReview": {
@@ -1025,10 +1027,10 @@
     "note": "bgFrame.place(relx=.5,rely=.5,anchor=CENTER) on root; grab_set; Thai description (leelawadee 15 bold)"
    },
    "btn_close": {
-    "x": 740,
-    "y": 167,
+    "x": 749,
+    "y": 191,
     "type": "button",
-    "conf": "calib",
+    "conf": "calibrated",
     "note": "Close.png 30x30 at right end of colored header; popup width depends on text: locate by screenshot"
    }
   },
@@ -1041,31 +1043,31 @@
     "note": "goback 50x50 pack NW"
    },
    "entry_name": {
-    "x": 522,
-    "y": 144,
+    "x": 543,
+    "y": 152,
     "type": "entry",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "Entry width=38 font15 textvariable; limit 32 chars (checked on save only)"
    },
    "text_bio": {
-    "x": 522,
-    "y": 231,
+    "x": 543,
+    "y": 245,
     "type": "text",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "Text 38x3; limit 100 chars (checked on save only). NEVER save a whitespace-only bio (len(None) crash)"
    },
    "btn_redo_test": {
-    "x": 522,
-    "y": 318,
+    "x": 542,
+    "y": 336,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "'Redo the test?' / 'Do the test?' -> Mbti"
    },
    "mbti_tag": {
-    "x": 367,
-    "y": 318,
+    "x": 388,
+    "y": 335,
     "type": "label",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "MBTI tag image; <Button-1> DELETES the MBTI (sets UserType None on save)",
     "events": [
      "<Button-1>"
@@ -1141,15 +1143,42 @@
     "conf": "calib",
     "note": "'Cancel' back_newrz 180x40 gray (173,171,171) right of Save",
     "scroll": true
+   },
+   "mbti_remove_x": {
+    "x": 431,
+    "y": 335,
+    "type": "icon",
+    "conf": "calibrated",
+    "note": "(x) inside the MBTI tag"
+   },
+   "btn_add_tag_empty": {
+    "x": 388,
+    "y": 414,
+    "type": "button",
+    "conf": "calibrated",
+    "note": "dashed + when no interests (moves down with tags)"
+   },
+   "btn_save_empty": {
+    "x": 347,
+    "y": 512,
+    "type": "button",
+    "conf": "calibrated",
+    "note": "Save Change when no interests"
+   },
+   "btn_cancel_empty": {
+    "x": 583,
+    "y": 512,
+    "type": "button",
+    "conf": "calibrated"
    }
   },
   "AddInterest": {
    "entry_search": {
-    "x": 390,
-    "y": 146,
+    "x": 450,
+    "y": 151,
     "type": "entry",
-    "conf": "est",
-    "note": "Entry width=62 font16, placeholder 'Search' selected+focused; <Return> = search",
+    "conf": "calibrated",
+    "note": "placeholder \"Search\" is real text but pre-selected when the page opens: type immediately, or Ctrl+/ first. A click deselects it and the typed text is APPENDED (\"SearchCod\")",
     "events": [
      "<Return>"
     ]
@@ -1162,371 +1191,371 @@
     "note": "Search.png 30x30 at right end of 760x55 bar"
    },
    "tag_1_SEM": {
-    "x": 208,
-    "y": 224,
+    "x": 184,
+    "y": 234,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 0 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_2_DMC": {
     "x": 450,
-    "y": 224,
+    "y": 234,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 0 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_3_LAW": {
-    "x": 692,
-    "y": 224,
+    "x": 716,
+    "y": 234,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 0 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_4_CA": {
-    "x": 208,
-    "y": 306,
+    "x": 184,
+    "y": 326,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 1 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_5_BA": {
     "x": 450,
-    "y": 306,
+    "y": 326,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 1 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_6_AC": {
-    "x": 692,
-    "y": 306,
+    "x": 716,
+    "y": 326,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 1 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_7_HTM": {
-    "x": 208,
-    "y": 388,
+    "x": 184,
+    "y": 418,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 2 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_8_EN": {
     "x": 450,
-    "y": 388,
+    "y": 418,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 2 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_9_FAB": {
-    "x": 692,
-    "y": 388,
+    "x": 716,
+    "y": 418,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 2 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_10_Arch": {
-    "x": 208,
-    "y": 470,
+    "x": 184,
+    "y": 510,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 3 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_11_ITI": {
     "x": 450,
-    "y": 470,
+    "y": 510,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 3 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_12_Econ": {
-    "x": 692,
-    "y": 470,
+    "x": 716,
+    "y": 510,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 3 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_13_BUI": {
-    "x": 208,
-    "y": 552,
+    "x": 184,
+    "y": 602,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 4 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_14_BUCI": {
     "x": 450,
-    "y": 552,
+    "y": 602,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 4 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_15_Movies": {
-    "x": 692,
-    "y": 552,
+    "x": 716,
+    "y": 602,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 4 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": false
    },
    "tag_16_Anime": {
-    "x": 208,
-    "y": 634,
+    "x": 184,
+    "y": 694,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 5 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_17_Sports": {
     "x": 450,
-    "y": 634,
+    "y": 694,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 5 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_18_Gamer": {
-    "x": 692,
-    "y": 634,
+    "x": 716,
+    "y": 694,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 5 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_19_Readings": {
-    "x": 208,
-    "y": 716,
+    "x": 184,
+    "y": 786,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 6 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_20_Coding": {
     "x": 450,
-    "y": 716,
+    "y": 786,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 6 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_21_Musics": {
-    "x": 692,
-    "y": 716,
+    "x": 716,
+    "y": 786,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 6 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_22_K-pop": {
-    "x": 208,
-    "y": 798,
+    "x": 184,
+    "y": 878,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 7 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_23_J-pop": {
     "x": 450,
-    "y": 798,
+    "y": 878,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 7 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_24_T-pop": {
-    "x": 692,
-    "y": 798,
+    "x": 716,
+    "y": 878,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 7 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_25_Series": {
-    "x": 208,
-    "y": 880,
+    "x": 184,
+    "y": 970,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 8 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_26_Netflix": {
     "x": 450,
-    "y": 880,
+    "y": 970,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 8 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_27_Study": {
-    "x": 692,
-    "y": 880,
+    "x": 716,
+    "y": 970,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 8 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_28_Learnner": {
-    "x": 208,
-    "y": 962,
+    "x": 184,
+    "y": 1062,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 9 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_29_Geek": {
     "x": 450,
-    "y": 962,
+    "y": 1062,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 9 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_30_Programming": {
-    "x": 692,
-    "y": 962,
+    "x": 716,
+    "y": 1062,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 9 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_31_BlockChain": {
-    "x": 208,
-    "y": 1044,
+    "x": 184,
+    "y": 1154,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 10 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_32_Crypto": {
     "x": 450,
-    "y": 1044,
+    "y": 1154,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 10 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_33_Shabu_Lover": {
-    "x": 692,
-    "y": 1044,
+    "x": 716,
+    "y": 1154,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 10 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_34_Foodie": {
-    "x": 208,
-    "y": 1126,
+    "x": 184,
+    "y": 1246,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 11 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_35_Clubbing": {
     "x": 450,
-    "y": 1126,
+    "y": 1246,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 11 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_36_Cosplay": {
-    "x": 692,
-    "y": 1126,
+    "x": 716,
+    "y": 1246,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 11 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_37_Travel_Lover": {
-    "x": 208,
-    "y": 1208,
+    "x": 184,
+    "y": 1338,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 12 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_38_Basketball": {
     "x": 450,
-    "y": 1208,
+    "y": 1338,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 12 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_39_Skateboard": {
-    "x": 692,
-    "y": 1208,
+    "x": 716,
+    "y": 1338,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 12 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_40_Cafe-hopping": {
-    "x": 208,
-    "y": 1290,
+    "x": 184,
+    "y": 1430,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 13 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_41_Working-out": {
     "x": 450,
-    "y": 1290,
+    "y": 1430,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 13 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_42_Outdoors": {
-    "x": 692,
-    "y": 1290,
+    "x": 716,
+    "y": 1430,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 13 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_43_Indoors": {
-    "x": 208,
-    "y": 1372,
+    "x": 184,
+    "y": 1522,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 14 col 0; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_44_Dog-Lover": {
     "x": 450,
-    "y": 1372,
+    "y": 1522,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 14 col 1; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "tag_45_Cat-Lover": {
-    "x": 692,
-    "y": 1372,
+    "x": 716,
+    "y": 1522,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "unfiltered list, row 14 col 2; Button image 200x60 (136,163,243), selected (97,102,207); content y",
     "scroll": true
    },
    "search_result_first": {
-    "x": 208,
-    "y": 224,
+    "x": 184,
+    "y": 234,
     "type": "button",
-    "conf": "est",
-    "note": "after searching e.g. 'Cod' (only Coding) or 'pop' (K-pop, J-pop, T-pop in cols 0-2) results fill row 0"
+    "conf": "calibrated",
+    "note": "results fill the grid from col 0 (3 results) but a single result is centred (450,234)"
    },
    "btn_back": {
     "x": 26,
@@ -1534,6 +1563,12 @@
     "type": "button",
     "conf": "est",
     "note": "goback: back to main Edit view WITHOUT saving (keeps tagList edits in memory)"
+   },
+   "search_result_single": {
+    "x": 450,
+    "y": 234,
+    "type": "button",
+    "conf": "calibrated"
    }
   },
   "MyAccount": {
@@ -1545,17 +1580,17 @@
     "note": "goback -> ProfilePage"
    },
    "btn_change_password": {
-    "x": 450,
-    "y": 141,
+    "x": 449,
+    "y": 153,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "my_account.png 660x55"
    },
    "btn_deactivate": {
-    "x": 450,
-    "y": 203,
+    "x": 449,
+    "y": 230,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "deactivate.png 660x55"
    }
   },
@@ -1569,23 +1604,23 @@
    },
    "entry_current": {
     "x": 450,
-    "y": 172,
+    "y": 185,
     "type": "entry",
-    "conf": "exact",
+    "conf": "calibrated",
     "note": "underline at y=186 (create_line 140..760); entry sits ~14 px above; show='*'; focus_force"
    },
    "entry_new": {
     "x": 450,
-    "y": 266,
+    "y": 288,
     "type": "entry",
-    "conf": "exact",
+    "conf": "calibrated",
     "note": "underline y=280"
    },
    "entry_confirm": {
     "x": 450,
-    "y": 360,
+    "y": 392,
     "type": "entry",
-    "conf": "exact",
+    "conf": "calibrated",
     "note": "underline y=374; <Return> = submit",
     "events": [
      "<Return>"
@@ -1593,9 +1628,9 @@
    },
    "btn_update": {
     "x": 450,
-    "y": 462,
+    "y": 501,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "buttonRaw 277x76 'Update Password'"
    }
   },
@@ -1627,10 +1662,10 @@
   },
   "Administration": {
    "entry_search": {
-    "x": 300,
-    "y": 38,
+    "x": 418,
+    "y": 37,
     "type": "entry",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "placeholder 'Search' cleared on <FocusIn>; <Return> = search (DisplayName/Email LIKE %q%, non-ADMIN users, max 5 rows shown)",
     "events": [
      "<FocusIn>",
@@ -1638,66 +1673,66 @@
     ]
    },
    "btn_logout": {
-    "x": 850,
-    "y": 37,
+    "x": 851,
+    "y": 36,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "signOut 40x40 -> askquestion yes -> SignIn"
    },
    "tab_reports": {
-    "x": 250,
-    "y": 107,
+    "x": 271,
+    "y": 103,
     "type": "radio",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "'New Report' Radiobutton 400px wide (indicatoron=0)"
    },
    "tab_blacklist": {
-    "x": 650,
-    "y": 107,
+    "x": 671,
+    "y": 103,
     "type": "radio",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "'Blacklist' Radiobutton"
    },
    "report_row_1": {
-    "x": 140,
-    "y": 173,
+    "x": 158,
+    "y": 172,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "row 1 name Button (reported user); row pitch 65 (separator lines at canvas y=65*n). order = Rid asc of Status=0 reports. inner ScrollFrame 800x440 scrolls only if >~6 rows"
    },
    "report_row_2": {
-    "x": 140,
-    "y": 238,
+    "x": 158,
+    "y": 248,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "row 2 name Button (reported user); row pitch 65 (separator lines at canvas y=65*n). order = Rid asc of Status=0 reports. inner ScrollFrame 800x440 scrolls only if >~6 rows"
    },
    "report_row_3": {
-    "x": 140,
-    "y": 303,
+    "x": 158,
+    "y": 324,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "row 3 name Button (reported user); row pitch 65 (separator lines at canvas y=65*n). order = Rid asc of Status=0 reports. inner ScrollFrame 800x440 scrolls only if >~6 rows"
    },
    "report_row_4": {
-    "x": 140,
-    "y": 368,
+    "x": 158,
+    "y": 400,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "row 4 name Button (reported user); row pitch 65 (separator lines at canvas y=65*n). order = Rid asc of Status=0 reports. inner ScrollFrame 800x440 scrolls only if >~6 rows"
    },
    "report_row_5": {
-    "x": 140,
-    "y": 433,
+    "x": 158,
+    "y": 476,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "row 5 name Button (reported user); row pitch 65 (separator lines at canvas y=65*n). order = Rid asc of Status=0 reports. inner ScrollFrame 800x440 scrolls only if >~6 rows"
    },
    "report_row_6": {
-    "x": 140,
-    "y": 498,
+    "x": 158,
+    "y": 552,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "row 6 name Button (reported user); row pitch 65 (separator lines at canvas y=65*n). order = Rid asc of Status=0 reports. inner ScrollFrame 800x440 scrolls only if >~6 rows"
    },
    "search_result_first": {
@@ -1710,25 +1745,25 @@
   },
   "RequestReport": {
    "btn_close": {
-    "x": 865,
-    "y": 26,
+    "x": 863,
+    "y": 31,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "Close.png 30x30 in topFrame"
    },
    "btn_reported_name": {
-    "x": 180,
-    "y": 83,
+    "x": 194,
+    "y": 92,
     "type": "button",
-    "conf": "est",
+    "conf": "calibrated",
     "note": "red '@name' Button -> AdminReviewPage (remember_rid sets ridSelect so ban/delete returns here)"
    },
    "btn_reject": {
     "x": 450,
-    "y": 532,
+    "y": 598,
     "type": "button",
-    "conf": "est",
-    "note": "buttonGreyrz 120x45 'Reject' (173,171,171): sets Reports.Status=1 for that Rid only"
+    "conf": "calibrated",
+    "note": "Reject is clipped by the window bottom: only a ~4 px sliver (app y 596-600) is visible with Noto Sans metrics (Text height=15 lines at the *font option 13pt = 25 px/line). Click the sliver."
    },
    "overlay_note": {
     "x": 450,
