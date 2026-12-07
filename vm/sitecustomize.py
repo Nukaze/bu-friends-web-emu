@@ -127,20 +127,40 @@ try:
 
     # Ready marker on the serial console once the app enters its main loop
     # (used by the e2e harness to detect "SignIn screen is up").
+    # A modal messagebox shown before mainloop() (e.g. the auto-login "Welcome back"
+    # dialog) would otherwise delay the marker until the user clicks OK, so the
+    # marker is also emitted right before the first messagebox appears. Once only.
     _o_mainloop = _tk.Misc.mainloop
+    _ready = [False]
+
+    def _emit():
+        if _ready[0]:
+            return
+        _ready[0] = True
+        try:
+            with open("/dev/ttyS0", "w") as f:
+                f.write("\nBUFRIENDS-READY\n")
+        except Exception:
+            pass
 
     def mainloop(self, n=0):
-        def _emit():
-            try:
-                with open("/dev/ttyS0", "w") as f:
-                    f.write("\nBUFRIENDS-READY\n")
-            except Exception:
-                pass
         try:
             self.after_idle(_emit)
         except Exception:
             pass
         return _o_mainloop(self, n)
+
+    try:
+        import tkinter.messagebox as _mb
+        _o_show = _mb._show
+
+        def _show(*args, **kwargs):
+            _emit()
+            return _o_show(*args, **kwargs)
+
+        _mb._show = _show
+    except Exception:
+        pass
 
     _tk.Misc.mainloop = mainloop
     _tk.mainloop = lambda n=0: _tk._default_root.mainloop(n) if _tk._default_root else None
