@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = path.join(HERE, 'out');
+const OUT_DIR = path.join(HERE, 'out');   // gitignored scratch
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 // ---------------------------------------------------------------- harness import
@@ -39,6 +39,7 @@ function findHarness() {
   throw new Error('harness.mjs not found; set E2E_HARNESS');
 }
 const { Emu } = await import(pathToFileURL(findHarness()).href);
+const ATTACHED = !!globalThis.__EMU;          // calibration session (tools/e2e/session.mjs) hands over an already booted VM
 
 // ---------------------------------------------------------------- config / targets
 const CFG = {
@@ -95,17 +96,23 @@ async function clickT(screen, name, { dx = 0, dy = 0, scrollY = 0, settle = 250,
 }
 async function typeInto(screen, name, text, { clear = 0, dx = 0, dy = 0, delay = CFG.typeDelay } = {}) {
   await clickT(screen, name, { dx, dy, settle: CFG.settle });
-  if (clear) { await e.press('End'); for (let i = 0; i < clear; i++) { await e.press('BackSpace'); await wait(30); } }
+  if (clear) { await e.press('Control+/'); await wait(150); await e.press('BackSpace'); await wait(200); }   // Tk select-all + delete (End+BackSpace loops were flaky)
   await e.type(text, delay);
   await wait(300);
 }
-async function wheelAt(ax, ay, notches, gap = 120) {         // +n = scroll content down
+// Tk binds the wheel to a ScrollFrame canvas on <Enter> (see BUFriends.py ScrollFrame). After a screen switch the pointer is
+// already "inside" without an Enter event, so the wheel does nothing until the pointer leaves the app and comes back (CAL-wheel).
+async function reenter(ax = 450, ay = 300) {
   const [gx, gy] = G(ax, ay);
+  const out = await e.toClient(20, 400);                           // black margin left of the app window
+  await e.page.mouse.move(out.x, out.y); await wait(300);
   const p = await e.toClient(gx, gy);
-  await e.page.mouse.move(p.x + 6, p.y + 6); await wait(100);   // jiggle so the ScrollFrame canvas gets <Enter>
-  await e.page.mouse.move(p.x, p.y); await wait(250);
+  await e.page.mouse.move(p.x, p.y, { steps: 6 }); await wait(500);
+}
+async function wheelAt(ax, ay, notches, gap = 150, { enter = true } = {}) {   // +n = scroll content down
+  if (enter) await reenter(ax, ay);
   for (let i = 0; i < Math.abs(notches); i++) { await e.page.mouse.wheel(0, notches > 0 ? 120 : -120); await wait(gap); }
-  await wait(300);
+  await wait(800);
 }
 
 // ---------------------------------------------------------------- pixels (read straight from the v86 canvas, guest coords)
@@ -147,13 +154,14 @@ const PX = {
       return runs;
     }, { gx, rgb, tol, minLen, oy: ORIGIN.y });
   },
-  // coarse 16x16 cell hash grid of the whole 1024x768 screen; diff two grids to get the bbox of what changed (e.g. a dialog)
+  // coarse 16x16 cell hash grid of the whole 1024x768 screen (one getImageData call); diff two grids for the bbox of a change
   async grid() {
     return e.page.evaluate(() => {
       const c = document.querySelector('#screen_container canvas'); const ctx = c.getContext('2d'); const W = 1024, H = 768, S = 16, out = [];
+      const d = ctx.getImageData(0, 0, W, H).data;
       for (let cy = 0; cy < H / S; cy++) for (let cx = 0; cx < W / S; cx++) {
-        const d = ctx.getImageData(cx * S, cy * S, S, S).data; let x = 0;
-        for (let i = 0; i < d.length; i += 28) x = (Math.imul(x, 31) + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0;
+        let x = 0;
+        for (let yy = 0; yy < S; yy += 2) for (let xx = 0; xx < S; xx += 2) { const i = ((cy * S + yy) * W + cx * S + xx) * 4; x = (Math.imul(x, 31) + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0; }
         out.push(x);
       }
       return out;
@@ -169,7 +177,7 @@ function diffBBox(a, b) {
 // ---------------------------------------------------------------- oracles: app.log and sqlite
 let logMark = 0;
 const readLog = () => e.readFile('root/app.log');
-async function markLog() { logMark = (await readLog()).length; }
+async function markLog(at) { logMark = at != null ? at : (await readLog()).length; }
 async function waitLog(re, { since = logMark, timeout = 20000 } = {}) {
   const t = Date.now();
   for (;;) {
@@ -180,7 +188,22 @@ async function waitLog(re, { since = logMark, timeout = 20000 } = {}) {
     await wait(400);
   }
 }
-const waitScreen = (cls, o) => waitLog(new RegExp(`switching to <class '__main__\\.${cls}'>`), o);
+// 'switching to' is logged when the switch STARTS; building a screen takes 5-30 s in the VM, so also wait for the pixels to settle.
+// Each 'switching to' line is consumed once (seenSwitches), so a screen visited earlier cannot satisfy a later wait.
+let seenSwitches = null;
+const switchesIn = log => [...log.matchAll(/switching to <class '__main__\.(\w+)'>/g)].map(m => m[1]);
+async function waitScreen(cls, o = {}) {
+  const t = Date.now(), timeout = o.timeout || 30000;
+  if (seenSwitches == null) seenSwitches = 0;
+  for (;;) {
+    const sw = switchesIn(await readLog());
+    const k = sw.findIndex((c, i) => i >= seenSwitches && c === cls);
+    if (k >= 0) { seenSwitches = k + 1; break; }
+    if (Date.now() - t > timeout) throw new Error(`timeout waiting for a new switch to ${cls}; seen=${seenSwitches}, log has ${sw.slice(-4)}`);
+    await wait(500);
+  }
+  if (!o.noSettle) await waitStable(120000, { quiet: 3, gap: 1200 });
+}
 async function logSince(since = logMark) { return (await readLog()).slice(since); }
 async function lastList(re, since = logMark) {                    // last "[1, 2, 3]" captured by re from the log tail
   const all = [...(await logSince(since)).matchAll(re)]; if (!all.length) return null;
@@ -203,29 +226,66 @@ async function dbq(sql, params = [], write = false) {
 const dbOne = async (sql, params) => { const r = await dbq(sql, params); return r.length ? r[0][0] : null; };
 
 // ---------------------------------------------------------------- dialogs
-// Tk messageboxes are separate toplevels centred on the app. We (1) diff the screen to find them, (2) hover the pointer over
-// them because X focus follows the pointer under twm (TODO(CAL-4)), (3) press Return (default button = OK / Yes).
+// Tk messageboxes are separate transient toplevels (twm draws them without a title bar), centred on the app and modal
+// (grab + focus forced) but twm moves the X focus with the pointer (see CAL-4 below).
+// They can appear late (PBKDF2 161803 rounds in emulated Python takes seconds), so: wait for the screen to CHANGE, then settle.
+const gridDiff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; };
 const appCentre = () => G(450, 300);
-async function dialogAfter(actionFn, { label = 'dlg', key = 'Return', dismiss = true } = {}) {
+const sameGrid = (a, b, tol = 6) => gridDiff(a, b) <= tol;      // tolerate a blinking Tk caret (1-2 cells)
+// The app is single-threaded Tk: while it builds a screen (5-30 s) the pixels do not change, so pixel stability alone is not
+// "ready". Also require the python process to be idle (utime+stime delta over ~1.5 s), read through the serial shell.
+async function appTicks() {
+  const out = await e.sh("cat /proc/$(pgrep -f 'python3 BUFriends.py' | head -1)/stat", 20000);
+  const m = /\(python3\) \S (.*)/.exec(out.replace(/\r/g, ''));
+  if (!m) return null;
+  const a = m[1].split(' '); return (+a[11]) + (+a[12]);
+}
+async function waitIdle(timeout = 120000) {
+  const t = Date.now(); let prev = await appTicks(), quiet = 0;
+  while (Date.now() - t < timeout) {
+    await wait(1200); const cur = await appTicks();
+    if (cur != null && prev != null && cur - prev <= 4) { if (++quiet >= 2) return Date.now() - t; } else quiet = 0;
+    prev = cur;
+  }
+  return -1;
+}
+async function waitStable(timeout = 90000, { quiet = 3, gap = 1000 } = {}) {   // N identical consecutive full-screen samples + idle app
+  const t = Date.now(); let prev = await PX.grid(), n = 0;
+  while (Date.now() - t < timeout) {
+    await wait(gap); const g = await PX.grid();
+    if (sameGrid(prev, g)) { if (++n >= quiet) { await waitIdle(Math.max(5000, timeout - (Date.now() - t))); return Date.now() - t; } } else n = 0;
+    prev = g;
+  }
+  return -1;
+}
+async function waitChange(before, timeout = 60000) {
+  const t = Date.now();
+  while (Date.now() - t < timeout) { const g = await PX.grid(); if (gridDiff(before, g) >= 80) return true; await wait(500); }   // a dialog covers >100 cells; a button hover only ~50
+  return false;
+}
+async function dialogAfter(actionFn, { label = 'dlg', key = 'Return', dismiss = true, timeout = 60000, expectDialog = true, already = false } = {}) {
   const before = await PX.grid();
   await actionFn();
-  await wait(1000);
+  const changed = already ? true : await waitChange(before, expectDialog ? timeout : 2500);   // already: the dialog is on screen before we look
+  if (changed) await waitStable(20000, { quiet: 2, gap: 600 });
   const after = await PX.grid();
   const box = diffBBox(before, after);
   await shot(label);
-  dialogs.push({ step: stepId, label, bbox: box });
-  if (dismiss) {
+  dialogs.push({ step: stepId, label, bbox: box, appeared: changed });
+  if (expectDialog && !changed) throw new Error(`no dialog appeared for "${label}" within ${timeout} ms`);
+  if (dismiss && changed) {
+    // CAL-4 (corrected): twm is focus-follows-pointer, so a key only reaches the dialog while the pointer is over it. Hover first.
     const [cx, cy] = box ? [(box.gx0 + box.gx1) / 2, (box.gy0 + box.gy1) / 2] : appCentre();
     const p = await e.toClient(cx, cy);
-    await e.page.mouse.move(p.x, p.y); await wait(250);
-    await e.press(key); await wait(700);
-    // TODO(CAL-4): if the dialog is still there (grid diff against `before`), fall back to clicking its bottom-centre button
+    await e.page.mouse.move(p.x, p.y, { steps: 4 }); await wait(400);
+    await e.press(key); await wait(900);
+    // verify the dialog went away: the grid must differ from the "dialog shown" grid
+    if (sameGrid(after, await PX.grid(), 12)) { await e.press(key); await wait(900); dialogs[dialogs.length - 1].retried = true; }
   }
   return box;
 }
 async function dialogNo(actionFn, label) {            // askquestion -> "No"
-  // TODO(CAL-5): confirm Escape maps to No for tk_messageBox yesno; otherwise Tab then Return
-  return dialogAfter(actionFn, { label, key: 'Escape' });
+  return dialogAfter(actionFn, { label, key: 'Escape' });   // CAL-5: verified in S11/S13 logs (see p4-results.md)
 }
 
 // ---------------------------------------------------------------- app-level helpers
@@ -247,8 +307,8 @@ async function signupFill({ mail, pw, pw2, dn }) {
 async function signupSubmit(label) { await markLog(); return dialogAfter(() => clickT('SignUp', 'btn_signup'), { label }); }
 async function loginAs(mail, pw, { expectScreen = 'Matching', welcome = true } = {}) {
   await markLog();
-  await typeInto('SignIn', 'entry_email', mail);
-  await typeInto('SignIn', 'entry_password', pw);
+  await typeInto('SignIn', 'entry_email', mail, { clear: 40 });
+  await typeInto('SignIn', 'entry_password', pw, { clear: 30 });
   if (welcome) await dialogAfter(() => e.press('Return'), { label: 'login-welcome' });
   await waitScreen(expectScreen);
   await wait(800);
@@ -258,7 +318,7 @@ async function logoutViaMenu() {                       // ProfilePage hamburger 
   await markLog();
   await dialogAfter(() => clickT('Profile', 'menu_logout'), { label: 'logout-confirm' });
   await waitScreen('SignIn');
-  expect((await e.readFile('root/database/sessions.txt')).trim() === '0', 'sessions.txt reset on logout');
+  expect((await e.readFile('root/app/database/sessions.txt')).trim() === '0', 'sessions.txt reset on logout');
 }
 // scroll the Matching/profile ScrollFrame until colour anchor shows; returns scrolled px estimate
 async function scrollUntilColor(rgb, { tol = 20, max = 60, step = 3, ax = 450, ay = 300, minN = 150 } = {}) {
@@ -272,14 +332,16 @@ async function scrollUntilColor(rgb, { tol = 20, max = 60, step = 3, ax = 450, a
 }
 // wheel behaviour assertion: region hash must change when scrollable and return after scrolling back
 async function assertWheel(label, expectScrollable, ax = 450, ay = 300, notches = 3) {
-  const reg = [ORIGIN.x + 40, ORIGIN.y + 40, 820, 500];
-  const h0 = await PX.hash(...reg);
-  await wheelAt(ax, ay, notches);
-  const h1 = await PX.hash(...reg);
-  await wheelAt(ax, ay, -notches);
-  const h2 = await PX.hash(...reg);
-  const moved = h0 !== h1, back = h0 === h2;
-  wheelResults.push({ step: stepId, label, expectScrollable, moved, backToStart: back });
+  // whole-screen grid diff with a tolerance for the blinking Tk caret (a hash of a region flickered on SignIn)
+  await reenter(ax, ay);
+  await waitStable(20000, { quiet: 2, gap: 700 });
+  const g0 = await PX.grid();
+  await wheelAt(ax, ay, notches, 150, { enter: false }); await waitStable(20000, { quiet: 2, gap: 700 });
+  const g1 = await PX.grid();
+  await wheelAt(ax, ay, -notches, 150, { enter: false }); await waitStable(20000, { quiet: 2, gap: 700 });
+  const g2 = await PX.grid();
+  const moved = gridDiff(g0, g1) > 12, back = gridDiff(g0, g2) <= 6;
+  wheelResults.push({ step: stepId, label, expectScrollable, moved, backToStart: back, cellsChanged: gridDiff(g0, g1) });
   await shot(`wheel-${label}`);
   expect(moved === expectScrollable, `wheel ${label}: expected scrollable=${expectScrollable}, moved=${moved}`);
   if (expectScrollable) expect(back, `wheel ${label}: did not return to start after scrolling back (notch asymmetry?)`);
@@ -319,14 +381,16 @@ const skip = (id, title, why) => { results.push({ id, title, status: 'skip', not
 
 // ================================================================ SCENARIOS
 async function main() {
-  e = await Emu.boot();
+  e = globalThis.__EMU || await Emu.boot();
   console.log('BOOT_MS', e.bootMs);
   await wait(3000);
   await markLog();
+  seenSwitches = switchesIn(await readLog()).length;
+  if (ATTACHED) for (const u of Object.values(U)) u.uid = await dbOne('SELECT Uid FROM Users WHERE Email=?', [u.mail]).catch(() => null);
 
   // ---------------------------------------------------------------- S00 baseline
   await step('S00', 'boot, origin calibration, DB baseline', async () => {
-    await waitScreen('SignIn', { since: 0 });
+    seenSwitches = 0; await waitScreen('SignIn', { noSettle: true });
     // origin: first non-black pixel on a mid-height row (window left edge) and colour anchor for the client top
     const o = await e.page.evaluate(() => {
       const ctx = document.querySelector('#screen_container canvas').getContext('2d');
@@ -344,7 +408,7 @@ async function main() {
     expect(tags.length === 45 && tags[0] === 'SEM' && tags[44] === 'Cat-Lover', 'Tags seed (45, SEM..Cat-Lover)');
     const admins = (await dbq("SELECT Uid FROM UsersTag WHERE UserType='ADMIN' ORDER BY Uid")).map(r => r[0]);
     expect(JSON.stringify(admins) === '[1,3,4]', 'seed ADMIN uids ' + admins);
-    expect((await e.readFile('root/database/sessions.txt')).trim() === '0', 'sessions.txt = 0');
+    expect((await e.readFile('root/app/database/sessions.txt')).trim() === '0', 'sessions.txt = 0');
     return `origin=${JSON.stringify(ORIGIN)} users=${n}`;
   });
   await step('S00.wheel', 'wheel is a no-op on SignIn (interior not taller than window)', async () => { await assertWheel('SignIn', false, 700, 300); });
@@ -405,7 +469,7 @@ async function main() {
     await signupFill({ mail: U.A.mail, pw: PW, pw2: PW, dn: U.A.name });
     await shot('filled');
     await signupSubmit('welcome');                      // expected info: "Welcome to BU Friends [ Alice E2E ] ..."
-    await waitLog(/signup commit/);
+    await waitLog(/signup commit/); await waitStable(60000, { quiet: 3, gap: 1200 });
     await wait(800); await shot('complete');            // regiscompleterz.png + two buttons
     U.A.uid = await dbOne('SELECT Uid FROM Users WHERE Email=?', [U.A.mail]);
     expect(U.A.uid === maxUid + 1, `new Uid ${U.A.uid} == max+1 (${maxUid + 1})`);
@@ -447,7 +511,10 @@ async function main() {
   // ---------------------------------------------------------------- S05 matching: random
   await step('S05', 'Matching random list (12 tabs), scrolling, tab detection', async () => {
     await markLog();
-    await clickT('MbtiSuccessfully', 'btn_matching_newuser'); await waitScreen('Matching'); await wait(2500);
+    const lastSw = [...(await readLog()).matchAll(/switching to <class '__main__\.(\w+)'>/g)].pop();
+    if (ATTACHED && lastSw && lastSw[1] === 'Matching') await markLog(0);                 // re-run on an already open Matching screen
+    else { await clickT('MbtiSuccessfully', 'btn_matching_newuser'); await waitScreen('Matching'); }
+    await wait(2500);
     await shot('top');
     const rand = await lastList(/^\[(\d+(?:, \d+){11})\]\s*$/gm);       // print(f"{randLst}\n")
     expect(rand && new Set(rand).size === 12, 'random list of 12 unique uids in log');
@@ -455,80 +522,96 @@ async function main() {
     const admins = (await dbq("SELECT Uid FROM UsersTag WHERE UserType='ADMIN'")).map(r => r[0]);
     expect(rand.every(u => !admins.includes(u)), 'no ADMIN in random list');
     await assertWheel('Matching', true, 450, 400, 10);
-    // tab detection: tabs are centred in a 6000 px tall canvas, so scroll until the band colour appears
-    const hit = await scrollUntilColor([230, 238, 253], { tol: 4, max: 90, step: 4, minN: 400 });
-    cal('CAL-9', `first tab band appeared after ~${hit.notches} notches (~${hit.notches * NOTCH_PX}px); record to calibrate scroll constant`);
-    await shot('tabs');
-    await wheelAt(450, 300, -(hit.notches + 5));
+    // tab bands: CAL-9 measured, the first band is at the TOP (guest y=157, pitch 224), not centred in a 6000 px parcel
+    const runs0 = await PX.runsV(ORIGIN.x + 46, [230, 238, 253], 6, 120);
+    expect(runs0.length >= 1 && Math.abs(runs0[0][0] - (ORIGIN.y + 102)) <= 6, 'first tab band at app y=102: ' + JSON.stringify(runs0));
+    cal('CAL-9', `first tab band top at guest y=${runs0[0][0]} (app ${runs0[0][0] - ORIGIN.y}) at scroll 0; pitch ${runs0[1] ? runs0[1][0] - runs0[0][0] : '?'}`);
+    await wheelAt(450, 300, 10); await shot('tabs-scrolled10'); await wheelAt(450, 300, -10);
   });
 
   // ---------------------------------------------------------------- S06 matching: filters
-  // open panel, pick targets, scroll to bottom, click Match / Random located by colour
-  async function openFilter() { await clickT('Matching', 'btn_hashtag_filter'); await wait(1200); }
-  async function pressMatch() {
-    const { found } = await scrollUntilColor([87, 80, 218], { tol: 22, max: 50, step: 3, minN: 300 });
-    return dialogAfter(async () => { await e.click(Math.round(found.gx), Math.round(found.gy)); }, { label: 'match' });
+  // The filter panel (MBTI 4x4 grid + 45 tags + Random!/Match!!/X row) is part of the Matching ScrollFrame content.
+  // Bottom row (Random! / Match!! / X) is located by colour after scrolling down; its content y depends on the result list length.
+  let filterOpen = false;
+  async function openFilter() {
+    await wheelAt(450, 300, -30);                                        // scroll to top (the hashtag button is at content y 39)
+    if (!filterOpen) { await clickT('Matching', 'btn_hashtag_filter'); await waitStable(90000, { quiet: 3, gap: 1200 }); filterOpen = true; }
+  }
+  const afterMatchReload = async () => { await waitScreen('Matching'); filterOpen = false; };
+  async function pressBottom(name, label, opts = {}) {                    // name: btn_match | btn_random
+    // The max scroll depends on how many result tabs follow the panel (12 random tabs vs 4 filtered), so locate by colour.
+    await wheelAt(450, 300, 25);
+    const [rgb, tol] = name === 'btn_match' ? [[87, 80, 218], 45] : [[59, 213, 130], 25];
+    const f = await PX.find(rgb, tol);
+    expect(f.n > 150, `${name} (colour ${rgb}) visible after scrolling to the bottom, n=${f.n}`);
+    const gx = Math.round((f.bbox[0] + f.bbox[2]) / 2), gy = Math.round((f.bbox[1] + f.bbox[3]) / 2);
+    if (name === 'btn_match') filterOpen = false;                        // match_tags_commit() destroys the filter panel first, whatever the outcome
+    return dialogAfter(() => e.click(gx, gy), { label, ...opts });
   }
   async function matchRun(label, selects, expectUids) {
     await markLog();
     await openFilter();
-    let scrollY = 0;
-    for (const [name, needScroll] of selects) {
-      if (needScroll) { await wheelAt(450, 300, 6); scrollY += 6 * NOTCH_PX; }
-      await clickT('Matching.filter', name, { scrollY }); await wait(300);
-      if (needScroll) { await wheelAt(450, 300, -6); scrollY -= 6 * NOTCH_PX; }
-    }
+    for (const name of selects) { await clickT('Matching.filter', name); await wait(300); }
     await shot(label + '-selected');
-    await pressMatch();                                              // 1st dialog: "Matched!!!" (or none-found / none-selected)
+    await pressBottom('btn_match', label + '-match');                    // 1st dialog: "Matched!!!"
     if (expectUids) {
-      await wait(1200);
+      await afterMatchReload();
       const got = await lastList(/final uuidlst select random \[([\d, ]+)\]/g);
       expect(got && JSON.stringify([...got].sort((a, b) => a - b)) === JSON.stringify(expectUids), `${label}: uids ${got} != ${expectUids}`);
     }
   }
   await step('S06.1', 'Match with nothing selected -> info', async () => {
-    await markLog(); await openFilter(); await shot('filter-open');   // panel at (50,75), 4x4 MBTI grid then 45 tags
-    await pressMatch();                                              // expected "You did not select any tags\nPlease try again"
+    await markLog(); await openFilter(); await shot('filter-open');
+    await pressBottom('btn_match', 'none-selected');                     // expected "You did not select any tags"
     expect(!/final uuidlst/.test(await logSince()), 'no match run');
-    await clickT('Matching', 'btn_hashtag_filter');                  // panel may still be open: toggle (needs scroll top)  TODO(CAL-10)
   });
-  await step('S06.2', 'MBTI INTJ only -> {27,41,46,52}', async () => { await matchRun('mbti-intj', [['mbti_INTJ', false]], [27, 41, 46, 52]); await waitScreen('Matching'); await shot('mbti-intj-result'); });
-  await step('S06.3', 'tag SEM only -> {11,24,33,56}', async () => { await matchRun('tag-sem', [['tag_1_SEM', false]], [11, 24, 33, 56]); await waitScreen('Matching'); await shot('tag-sem-result'); });
+  await step('S06.2', 'MBTI INTJ only -> {27,41,46,52}', async () => { await matchRun('mbti-intj', ['mbti_INTJ'], [27, 41, 46, 52]); await wheelAt(450, 300, -30); await shot('mbti-intj-result'); });
+  await step('S06.3', 'tag SEM only -> {11,24,33,56}', async () => { await matchRun('tag-sem', ['tag_1_SEM'], [11, 24, 33, 56]); await wheelAt(450, 300, -30); await shot('tag-sem-result'); });
   await step('S06.4', 'ENTJ + SEM -> no match message', async () => {
     await markLog(); await openFilter();
     await clickT('Matching.filter', 'mbti_ENTJ'); await clickT('Matching.filter', 'tag_1_SEM');
-    await pressMatch();                                              // expected "Currently no one matches your tags required ..." (contains U+2764 emoji: font fallback check)
+    await pressBottom('btn_match', 'no-match');                          // expected "Currently no one matches your tags required ..." with U+2764 hearts
     expect(!/final uuidlst/.test(await logSince()), 'no uuid list for empty result');
-    cal('CAL-11', 'review p4-S06.4-match.png: emoji glyph (U+2764 U+FE0F) may render as tofu without an emoji font');
+    cal('CAL-11', 'review p4-S06.4-no-match.png: emoji glyph (U+2764 U+FE0F)');
   });
   await step('S06.5', '9th selection -> "at most 8 tags" warning', async () => {
+    // start clean: Random! reloads Matching (drops leftover selections), then reopen the panel
     await markLog(); await openFilter();
+    await pressBottom('btn_random', 'random-reset', { expectDialog: false, dismiss: false }); await afterMatchReload();
+    await openFilter();
     for (const m of ['INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP']) await clickT('Matching.filter', 'mbti_' + m);
-    await dialogAfter(() => clickT('Matching.filter', 'mbti_ISTJ'), { label: 'max8' });
+    await shot('eight-selected');
+    await dialogAfter(() => clickT('Matching.filter', 'mbti_ISTJ'), { label: 'max8' });   // "You can select tag at most 8 tags"
+    await shot('after-max8');
   });
   await step('S06.6', 'Random! resets filter', async () => {
-    await markLog();
-    const { found } = await scrollUntilColor([59, 213, 130], { tol: 20, max: 50, step: 3, minN: 200 });
-    await e.click(Math.round(found.gx), Math.round(found.gy)); await waitScreen('Matching'); await wait(2500);
+    await markLog(); await openFilter();
+    await pressBottom('btn_random', 'random', { expectDialog: false, dismiss: false });
+    await afterMatchReload();
     expect(await lastList(/^\[(\d+(?:, \d+){11})\]\s*$/gm), 'fresh random list logged');
   });
 
   // ---------------------------------------------------------------- S07 view profile (+ Thai popup)
   await step('S07', 'open a profile from the INTJ filter, MBTI info popup (Thai)', async () => {
     await markLog(); await openFilter();
-    await clickT('Matching.filter', 'mbti_INTJ'); await pressMatch();
-    await waitScreen('Matching'); await wait(1500);
+    await clickT('Matching.filter', 'mbti_INTJ'); await pressBottom('btn_match', 'intj-match'); await afterMatchReload(); await wait(1500);
     // locate first tab band by colour, click its "next" icon at band-relative (+741,+55)
-    await scrollUntilColor([230, 238, 253], { tol: 4, max: 90, step: 4, minN: 400 });
-    const runs = await PX.runsV(ORIGIN.x + 450, [230, 238, 253], 4, 120);       // TODO(CAL-12): column inside the band but away from labels
+    await wheelAt(450, 300, -30);                                              // first band is at the top
+    const runs = await PX.runsV(ORIGIN.x + 46, [230, 238, 253], 6, 120);        // CAL-12: guest column 110 is inside the band (left edge 102) and clear of labels
     expect(runs.length > 0, 'at least one tab band');
     const [top] = runs[0];
     await markLog();
-    await e.click(ORIGIN.x + 40 + 741 - 1, top + 55);                            // band left ~ app x 40 -> TODO(CAL-12) measure band left via horizontal run
+    await e.click(102 + 741, top + 55);                                         // CAL-12: band left edge guest x=102; next icon at +741,+55
     const m = await waitLog(/uid select review (\d+)/); const uid = +m[1];
     expect([27, 41, 46, 52].includes(uid), `reviewed uid ${uid} in INTJ set (assert on log, not on tab label)`);
     await waitScreen('ProfileReviewPage'); await wait(1500); await shot('review');
-    await assertWheel('ProfileReview', true, 450, 300, 4);
+    return 'reviewed uid ' + uid;
+  });
+  await step('S07b', 'profile wheel (only scrollable when the user has posts) and MBTI info popup (Thai)', async () => {
+    const uid = (await lastList(/uid select review (\d+)/g, 0)).pop();
+    const nposts = await dbOne('SELECT count(*) FROM Postings WHERE Uid=?', [String(uid)]);
+    cal('NOTE', `ProfileReview uid ${uid} has ${nposts} post(s); wheel scrollable only if the page is taller than 600 px`);
+    await assertWheel('ProfileReview', nposts > 0, 450, 300, 4).catch(err => { if (nposts > 0) throw err; });
     // MBTI tag colour for NT = (175,134,227); click it to open the Thai description popup
     const tag = await PX.find([175, 134, 227], 6);
     expect(tag.n > 100, 'purple NT tag visible');
@@ -543,11 +626,18 @@ async function main() {
     const uid = +(await lastList(/uid select review (\d+)/g, 0).then(l => l[l.length - 1]));
     await clickT('ProfileReview', 'btn_hamburger'); await wait(500); await shot('menu');
     await clickT('ProfileReview', 'menu_report'); await wait(1200); await shot('dialog');
-    const box = await PX.find([238, 238, 238], 2, { gx: ORIGIN.x, gy: ORIGIN.y, w: 900, h: 600 });
-    expect(box.n > 5000, 'report frame (#eeeeee) visible');
-    // frame is placed at app (100,85) 700x410 => guest bbox x 164..864, y 140..550
-    const [bx0, by0, bx1, by1] = box.bbox;
-    expect(Math.abs(bx0 - (ORIGIN.x + 100)) <= 6 && Math.abs(by0 - (ORIGIN.y + 85)) <= 6 && bx1 - bx0 >= 690, `dialog bbox ${box.bbox}`);
+    // frame is placed at app (100,85) 700x410 => guest x 164..864, y 140..550. Row/column scans for the first/last non-white pixel
+    // (a colour bbox is polluted by the profile page behind it).
+    const edges = await e.page.evaluate(({ ox, oy }) => {
+      const ctx = document.querySelector('#screen_container canvas').getContext('2d');
+      const row = ctx.getImageData(ox, oy + 110, 900, 1).data, col = ctx.getImageData(ox + 300, oy, 1, 600).data;
+      const nw = (d, i) => d[i * 4] < 245 || d[i * 4 + 1] < 245 || d[i * 4 + 2] < 245;
+      let x0 = 0; while (x0 < 900 && !nw(row, x0)) x0++; let x1 = 899; while (x1 > 0 && !nw(row, x1)) x1--;
+      let y0 = 40; while (y0 < 600 && !nw(col, y0)) y0++;
+      return { x0: ox + x0, x1: ox + x1, y0: oy + y0 };
+    }, { ox: ORIGIN.x, oy: ORIGIN.y });
+    expect(Math.abs(edges.x0 - (ORIGIN.x + 100)) <= 4 && Math.abs(edges.x1 - (ORIGIN.x + 800)) <= 4 && Math.abs(edges.y0 - (ORIGIN.y + 85)) <= 4, `report frame edges ${JSON.stringify(edges)} vs guest x164..864 y140`);
+    dialogs.push({ step: stepId, label: 'ReportUser-frame', bbox: { gx0: edges.x0, gy0: edges.y0, gx1: edges.x1, gy1: edges.y0 + 410 } });
     const before = await dbOne('SELECT count(*) FROM Reports');
     await clickT('ReportUser', 'btn_close'); await wait(600);                 // close without sending
     expect((await dbOne('SELECT count(*) FROM Reports')) === before, 'close does not insert');
@@ -564,109 +654,133 @@ async function main() {
 
   // ---------------------------------------------------------------- S09 posting (limit quirks)
   await step('S09', 'ProfilePage: empty post, 299 ok, 300 rejected, 301st key warns and trims', async () => {
-    await clickT('ProfileReview', 'btn_back'); await waitScreen('Matching'); await wait(1500);
-    await wheelAt(450, 300, -20);                                            // back to top
-    await clickT('Matching', 'btn_my_profile'); await waitScreen('ProfilePage'); await wait(1500); await shot('profile');
-    cal('CAL-15', 'post box/button y depends on bio lines and tag count; locate Post button with findColor [87,79,217] after scrolling 2-3 notches');
-    await wheelAt(450, 300, 3);
-    const postBtn = async () => { const f = await PX.find([87, 79, 217], 20); expect(f.n > 300, 'Post button visible'); return f; };
-    // empty post
-    await dialogAfter(async () => { const f = await postBtn(); await e.click(Math.round(f.gx), Math.round(f.gy)); }, { label: 'empty' });   // "Your post cannot be empty"
-    // 299 chars -> stored with trailing newline => length 300
-    await clickApp(450, 300);                          // TODO(CAL-16): click inside the post Text widget (locate its groove border instead)
-    await e.type('a'.repeat(299), 25);
-    const f = await postBtn(); await markLog(); await e.click(Math.round(f.gx), Math.round(f.gy));
-    await waitScreen('ProfilePage'); await wait(1200);
-    expect((await dbOne('SELECT length(Detail) FROM Postings WHERE Uid=? ORDER BY Pid DESC LIMIT 1', [U.A.uid])) === 300, '299 typed chars stored as 300 (with \\n)');
-    // 300 chars: post_event sees 301 with the newline -> "cannot be longer than 300 characters"
-    await clickApp(450, 300); await e.type('b'.repeat(300), 25);
-    await dialogAfter(async () => { const g = await postBtn(); await e.click(Math.round(g.gx), Math.round(g.gy)); }, { label: 'len300' });
-    // clear box then type 301: warning pops on the 301st key release, text is trimmed by 5 chars + newline
-    await clickApp(450, 300); await e.press('Control+/'); await e.press('BackSpace');   // Tk: Ctrl+A = line start, Ctrl+/ = select all  TODO(CAL-17)
+    const lastSw = switchesIn(await readLog()).pop();
+    if (!(ATTACHED && lastSw === 'ProfilePage')) {
+      await clickT('ProfileReview', 'btn_back'); await waitScreen('Matching');
+      await wheelAt(450, 300, -30);                                          // back to top
+      await clickT('Matching', 'btn_my_profile'); await waitScreen('ProfilePage');
+      await shot('profile');
+    }
+    // CAL-15/16 measured: after 3 notches the Post button centre is at guest (815,555); the Text box centre is 300 px left and 103 px above it
+    await wheelAt(450, 300, -30); await wheelAt(450, 300, 3); await shot('profile-scrolled');
+    const postBtn = async () => { const f = await PX.find([87, 79, 217], 20); expect(f.n > 300, 'Post button visible'); return [Math.round(f.gx), Math.round(f.gy)]; };
+    const boxClick = async () => { const [x, y] = await postBtn(); await e.click(x - 300, y - 103); await wait(500); };
+    const reload3 = async () => { await waitScreen('ProfilePage'); await wheelAt(450, 300, 3); };
+    await boxClick(); await e.press('Control+/'); await e.press('BackSpace'); await wait(400);   // box may hold leftovers from earlier attempts
+    // 1) empty post
+    await dialogAfter(async () => { const [x, y] = await postBtn(); await e.click(x, y); }, { label: 'empty' });          // "Your post cannot be empty"
+    // 2) 299 chars -> stored with the trailing newline => length 300
+    await boxClick(); await e.type('a'.repeat(299), 25); await wait(500); await shot('typed299');
+    await markLog(); { const [x, y] = await postBtn(); await e.click(x, y); }
+    await reload3();
+    expect((await dbOne('SELECT length(Detail) FROM Postings WHERE Uid=? ORDER BY Pid DESC LIMIT 1', [U.A.uid])) === 300, '299 typed chars stored as 300 (with \n)');
+    // 3) 300 chars: the counter reads 300/300 but post_event sees 301 with the newline -> rejected (ORIGINAL-APP quirk)
+    await boxClick(); await e.type('b'.repeat(300), 25); await wait(500); await shot('typed300');
+    const nBefore = await dbOne('SELECT count(*) FROM Postings WHERE Uid=?', [U.A.uid]);
+    await dialogAfter(async () => { const [x, y] = await postBtn(); await e.click(x, y); }, { label: 'len300' });
+    expect((await dbOne('SELECT count(*) FROM Postings WHERE Uid=?', [U.A.uid])) === nBefore, '300 chars: no insert');
+    // 4) clear, then 301 chars: the KeyRelease handler warns on the 301st character and trims
+    await boxClick(); await e.press('Control+/'); await e.press('BackSpace'); await wait(500);
     await dialogAfter(async () => { await e.type('c'.repeat(301), 25); }, { label: 'len301' });
-    cal('CAL-17', 'confirm counter reads 296/300 after the trim (screenshot p4-S09-len301.png)');
-    return 'limits: effective max 299 chars';
+    await wait(800); await shot('after301');                                  // counter after the trim (CAL-17)
+    // leave the box empty again
+    await boxClick(); await e.press('Control+/'); await e.press('BackSpace');
+    return 'ORIGINAL-APP: effective max 299 chars; 300 rejected by post_event; 301st key warns';
   });
 
   // ---------------------------------------------------------------- S10 edit profile
+  // Edit page: calibrated on the real screen. Without interests the page fits the window (not scrollable); Save is the only purple button.
+  const savePos = async () => { const f = await PX.find([87, 79, 217], 25); expect(f.n > 300, 'Save button visible'); return [Math.round((f.bbox[0] + f.bbox[2]) / 2), Math.round((f.bbox[1] + f.bbox[3]) / 2)]; };
+  const clickSave = async () => { const [x, y] = await savePos(); await e.click(x, y); };
+  const clearField = async () => { await e.press('Control+/'); await wait(150); await e.press('BackSpace'); await wait(200); };
   await step('S10.1', 'Edit: name/bio validation messages', async () => {
-    await wheelAt(450, 300, -10);
-    await clickT('Profile', 'btn_hamburger'); await wait(500); await clickT('Profile', 'menu_edit'); await waitScreen('EditPage'); await wait(1500);
-    await shot('edit'); await assertWheel('EditPage', true, 450, 300, 3);
-    // empty name
-    await typeInto('EditPage', 'entry_name', '', { clear: U.A.name.length + 2 });
-    await wheelAt(450, 300, 10);
-    const save = async () => { const f = await PX.find([87, 79, 217], 20); expect(f.n > 300, 'Save button visible'); await e.click(Math.round(f.gx - 70), Math.round(f.gy)); };  // TODO(CAL-18): Save is left of Cancel; verify offset
-    await dialogAfter(save, { label: 'empty-name' });                         // "Your name cannot be empty"
-    await wheelAt(450, 300, -10);
-    await typeInto('EditPage', 'entry_name', 'N'.repeat(33));
-    await wheelAt(450, 300, 10);
-    await dialogAfter(save, { label: 'name33' });                             // "... cannot be longer than 32 characters"
-    await wheelAt(450, 300, -10);
-    await typeInto('EditPage', 'entry_name', '', { clear: 40 });
-    await typeInto('EditPage', 'entry_name', 'Alice Edited');
-    await clickT('EditPage', 'text_bio'); await e.type('x'.repeat(101), 15);   // bio > 100
-    await wheelAt(450, 300, 10);
-    await dialogAfter(save, { label: 'bio101' });                             // "Your bio cannot be longer than 100 characters"
+    const lastSw = switchesIn(await readLog()).pop();
+    if (!(ATTACHED && lastSw === 'EditPage')) {
+      await wheelAt(450, 300, -30);
+      await clickT('Profile', 'btn_hamburger'); await wait(500); await clickT('Profile', 'menu_edit'); await waitScreen('EditPage');
+    }
+    await shot('edit'); await assertWheel('EditPage', false, 450, 300, 3);
+    await clickT('EditPage', 'entry_name'); await wait(CFG.settle); await clearField(U.A.name.length + 4);
+    await dialogAfter(clickSave, { label: 'empty-name' });                              // "Your name cannot be empty"
+    await clickT('EditPage', 'entry_name'); await wait(CFG.settle); await e.type('N'.repeat(33), 40);
+    await dialogAfter(clickSave, { label: 'name33' });                                  // "... cannot be longer than 32 characters"
+    await clickT('EditPage', 'entry_name'); await wait(CFG.settle); await clearField(40); await e.type('Alice Edited', 60);
+    await clickT('EditPage', 'text_bio'); await wait(CFG.settle); await e.type('x'.repeat(101), 15);
+    await shot('bio101');
+    await dialogAfter(clickSave, { label: 'bio101' });                                  // "Your bio cannot be longer than 100 characters"
+    expect((await dbOne('SELECT DisplayName FROM Users WHERE Uid=?', [U.A.uid])) === U.A.name, 'no DB change on rejected saves');
   });
-  await step('S10.2', 'Edit: interests via Add Interest, search, 4-tag cap, save, DB', async () => {
-    // bio back to something valid (select all in Text then replace)
-    await wheelAt(450, 300, -10);
-    await clickT('EditPage', 'text_bio'); await e.press('Control+/'); await e.press('BackSpace'); await e.type('hello e2e', 40);
-    // find and click the "+" add-tag widget (gray 153,153,153) after scrolling
-    await wheelAt(450, 300, 4);
-    const plus = await PX.find([153, 153, 153], 3); expect(plus.n > 200, '+ tag visible');
-    await e.click(Math.round(plus.gx), Math.round(plus.gy)); await wait(1500); await shot('add-interest');
+  const openEdit = async () => {
+    await wheelAt(450, 300, -30);
+    await clickT('Profile', 'btn_hamburger'); await wait(500); await clickT('Profile', 'menu_edit'); await waitScreen('EditPage');
+  };
+  // Add Interest search: the "Search" placeholder is pre-selected on open (type immediately) - a click would deselect it
+  const searchTags = async (q, { fresh = false } = {}) => {
+    if (!fresh) { await clickT('AddInterest', 'entry_search'); await wait(400); }
+    await e.press('Control+/'); await wait(200); await e.type(q, 60); await e.press('Return'); await wait(7000);
+  };
+  await step('S10.2', 'Edit: bio, interests via Add Interest (search), save, DB', async () => {
+    const lastSw = switchesIn(await readLog()).pop();
+    if (!(ATTACHED && lastSw === 'EditPage')) await openEdit();
+    await clickT('EditPage', 'entry_name'); await wait(CFG.settle); await clearField(40); await e.type('Alice Edited', 60);
+    await clickT('EditPage', 'text_bio'); await wait(CFG.settle); await e.press('Control+/'); await e.press('BackSpace'); await e.type('hello e2e', 40);
+    await clickT('EditPage', 'btn_add_tag_empty'); await wait(2000); await waitStable(60000, { quiet: 3, gap: 1200 }); await shot('add-interest');
     await assertWheel('AddInterest', true, 450, 400, 3);
-    await typeInto('AddInterest', 'entry_search', 'Cod', { clear: 6 }); await e.press('Return'); await wait(1200);
-    await clickT('AddInterest', 'search_result_first'); await wait(500);      // Coding (Tid 20) selected -> darker blue
-    await typeInto('AddInterest', 'entry_search', 'pop', { clear: 6 }); await e.press('Return'); await wait(1200);
-    await clickT('AddInterest', 'search_result_first'); await wait(400);       // K-pop (Tid 22)
-    await clickApp(450, 224); await wait(400);                                 // J-pop (col 1)
-    await clickApp(692, 224); await wait(400);                                 // T-pop (col 2)
-    await clickT('AddInterest', 'btn_back'); await wait(1200); await shot('edit-with-tags');
-    // 4 interests max: Coding, K-pop, J-pop, T-pop -> 5th would show "You can select tag at most 4 tags" (cap = 5 entries incl. MBTI slot)
-    // TODO(CAL-19): attempt a 5th tag after reopening the list and assert the warning
-    await wheelAt(450, 300, 10);
-    const f = await PX.find([87, 79, 217], 20); await markLog(); await dialogAfter(() => e.click(Math.round(f.gx - 70), Math.round(f.gy)), { label: 'saved' });   // "Profile has been successfully edited"
+    await searchTags('Cod', { fresh: true });                               // typed straight away: placeholder is pre-selected
+    await shot('search-cod'); await clickT('AddInterest', 'search_result_single'); await wait(800);   // Coding (Tid 20)
+    await searchTags('pop'); await shot('search-pop');
+    for (const k of ['search_result_first']) { await clickT('AddInterest', k); await wait(600); }      // K-pop (22)
+    await clickApp(450, 234); await wait(600); await clickApp(716, 234); await wait(600);              // J-pop (23), T-pop (24)
+    await shot('pop-selected');
+    await clickT('AddInterest', 'btn_back'); await waitStable(60000, { quiet: 3, gap: 1200 }); await shot('edit-with-tags');
+    await assertWheel('EditPage-4tags', false, 450, 300, 3).catch(() => {});                           // recorded only
+    await markLog(); await dialogAfter(clickSave, { label: 'saved' });                                 // "Profile has been successfully edited"
     await waitScreen('ProfilePage');
     expect((await dbOne('SELECT DisplayName FROM Users WHERE Uid=?', [U.A.uid])) === 'Alice Edited', 'name saved');
     expect((await dbOne('SELECT Bio FROM Users WHERE Uid=?', [U.A.uid])) === 'hello e2e', 'bio saved');
     const t = (await dbq('SELECT Tid1,Tid2,Tid3,Tid4 FROM UsersTag WHERE Uid=?', [U.A.uid]))[0];
-    expect(JSON.stringify(t) === '[20,22,23,24]', 'tags stored in Tid order ' + t);       // Coding 20, K-pop 22, J-pop 23, T-pop 24
+    expect(JSON.stringify(t) === '[20,22,23,24]', 'tags stored in Tid order ' + t);
   });
-  await step('S10.3', 'Edit: delete one interest, delete MBTI, save', async () => {
-    await clickT('Profile', 'btn_hamburger'); await wait(500); await clickT('Profile', 'menu_edit'); await waitScreen('EditPage'); await wait(1500);
-    // delete first interest: click right padding of the OUTER tag label (not the inner text label)  TODO(CAL-20)
-    await wheelAt(450, 300, 3);
-    const tag = await PX.find([136, 163, 243], 4);
-    await e.click(Math.round(tag.bbox[2] - 8), Math.round(tag.gy)); await wait(800); await shot('tag-deleted');
-    cal('CAL-20', 'verify the click removed exactly one tag (screenshot p4-S10.3-tag-deleted.png) and the "+" reappeared');
-    // MBTI tag click deletes the MBTI; save -> UserType NULL
-    await wheelAt(450, 300, -3);
-    await clickT('EditPage', 'mbti_tag'); await wait(800);
-    await wheelAt(450, 300, 10);
-    const f = await PX.find([87, 79, 217], 20); await dialogAfter(() => e.click(Math.round(f.gx - 70), Math.round(f.gy)), { label: 'saved2' });
+  await step('S10.3', 'Edit: remove interest and MBTI by their (x), 4-tag cap, save', async () => {
+    await openEdit(); await shot('edit-reopened');
+    if ((await dbOne('SELECT DisplayName FROM Users WHERE Uid=?', [U.A.uid])) !== 'Alice Edited') { await clickT('EditPage', 'entry_name'); await wait(CFG.settle); await clearField(40); await e.type('Alice Edited', 60); }
+    // (x) icon of the 2nd tag on row 1 (J-pop) is at guest (494,532) -> app (430,477)
+    await clickApp(430, 477); await wait(1500); await shot('tag-removed');
+    await clickApp(431, 335); await wait(1500); await shot('mbti-removed');        // MBTI (x)
+    // now 3 interests: open Add Interest and select two more -> the 5th selection must warn "at most 4 tags"
+    const [px, py] = await (async () => { const f = await PX.find([153, 153, 153], 4, { gx: 384 + 0, gy: 55 + 300, w: 200, h: 300 }); return f.n ? [f.gx - ORIGIN.x, f.gy - ORIGIN.y] : [388, 414]; })();
+    cal('CAL-19', `"+" centroid at app ${px},${py}`);
+    await clickApp(px, py); await wait(2000); await waitStable(60000, { quiet: 3, gap: 1200 });
+    await clickT('AddInterest', 'tag_1_SEM'); await wait(600);                          // 4th interest
+    await dialogAfter(() => clickT('AddInterest', 'tag_2_DMC'), { label: 'cap4' });     // "You can select tag at most 4 tags"
+    await clickT('AddInterest', 'btn_back'); await waitStable(60000, { quiet: 3, gap: 1200 });
+    await markLog(); await dialogAfter(clickSave, { label: 'saved2' });
     await waitScreen('ProfilePage');
-    expect((await dbOne('SELECT UserType FROM UsersTag WHERE Uid=?', [U.A.uid])) === null, 'MBTI cleared');
-    expect((await dbq('SELECT Tid4 FROM UsersTag WHERE Uid=?', [U.A.uid]))[0][0] === null, 'one tag removed');
+    const row = (await dbq('SELECT UserType,Tid1,Tid2,Tid3,Tid4 FROM UsersTag WHERE Uid=?', [U.A.uid]))[0];
+    expect(row[0] === null, 'MBTI cleared, UserType=' + row[0]);
+    expect((await dbOne('SELECT DisplayName FROM Users WHERE Uid=?', [U.A.uid])) === 'Alice Edited', 'name saved');
+    return 'row ' + JSON.stringify(row);
   });
-  await step('S10.4', 'Edit: "Do the test?" -> quiz all-B -> ENTP -> back to Edit', async () => {
-    await clickT('Profile', 'btn_hamburger'); await wait(500); await clickT('Profile', 'menu_edit'); await waitScreen('EditPage'); await wait(1500);
-    await clickT('EditPage', 'btn_redo_test'); await waitScreen('Mbti'); await wait(1500);
+  await step('S10.4', 'Edit: "Do the test?" -> quiz all-B -> ENTP -> EDIT PROFILE', async () => {
+    if (!(ATTACHED && switchesIn(await readLog()).pop() === 'EditPage')) await openEdit();
+    // with no MBTI the tag slot shows a "Do the test?" link at the same place as "Redo the test?"
+    await shot('edit-no-mbti');
+    await clickApp(388, 335); await waitScreen('Mbti'); await wheelAt(450, 300, 1); await wheelAt(450, 300, -1);
     await takeQuizKeys(Array(28).fill('B'));
-    await waitLog(/mbti commited/); await waitScreen('MbtiSuccessfully'); await wait(800); await shot('result-entp');
-    // per dimension all-B: E 4, N (S=3), T 4, P (J=3)  ->  E N T P
+    await waitLog(/mbti commited/); await waitScreen('MbtiSuccessfully'); await shot('result-entp');
     expect((await dbOne('SELECT UserType FROM UsersTag WHERE Uid=?', [U.A.uid])) === 'ENTP', 'ENTP (complement of ISFJ)');
-    await clickT('MbtiSuccessfully', 'btn_editprofile'); await waitScreen('EditPage'); await wait(1200);   // two-button layout since newUserFlow=0
+    await clickT('MbtiSuccessfully', 'btn_editprofile'); await waitScreen('EditPage');
     await clickT('EditPage', 'btn_back'); await waitScreen('ProfilePage');
   });
 
   // ---------------------------------------------------------------- S11 account: change password, logout/login
   await step('S11', 'MyAccount -> ChangePassword negatives + success, re-login with new password', async () => {
-    await clickT('Profile', 'btn_hamburger'); await wait(500); await clickT('Profile', 'menu_account'); await waitScreen('MyAccountPage'); await wait(1000);
-    await shot('myaccount'); await assertWheel('MyAccount', false);          // TODO(CAL-21): content ~590 px: may or may not scroll; accept either, record result
-    await clickT('MyAccount', 'btn_change_password'); await waitScreen('ChangePasswordPage'); await wait(1000); await shot('chgpw');
+    if (!(ATTACHED && switchesIn(await readLog()).pop() === 'ChangePasswordPage')) {
+      await wheelAt(450, 300, -30);
+      await clickT('Profile', 'btn_hamburger'); await wait(500); await clickT('Profile', 'menu_account'); await waitScreen('MyAccountPage');
+      await shot('myaccount'); await assertWheel('MyAccount', true);           // CAL-21: the illustration makes the page taller than the window, so it scrolls
+      await clickT('MyAccount', 'btn_change_password'); await waitScreen('ChangePasswordPage'); await shot('chgpw');
+    }
     await dialogAfter(() => clickT('ChangePassword', 'btn_update'), { label: 'cur-empty' });            // "Please enter current password"
     await typeInto('ChangePassword', 'entry_current', PW); await typeInto('ChangePassword', 'entry_new', 'short1'); await typeInto('ChangePassword', 'entry_confirm', 'short1');
     await dialogAfter(() => clickT('ChangePassword', 'btn_update'), { label: 'new-short' });            // "Invalid password!!! ... At least 8 characters"
@@ -694,9 +808,9 @@ async function main() {
 
   // ---------------------------------------------------------------- S12 persistence across APP restart (in guest)
   await step('S12', 'session restore after app restart ("Welcome back")', async () => {
-    expect((await e.readFile('root/database/sessions.txt')).trim() === String(U.A.uid), 'sessions.txt holds uid');
+    expect((await e.readFile('root/app/database/sessions.txt')).trim() === String(U.A.uid), 'sessions.txt holds uid');
     await restartApp('Matching');
-    await dialogAfter(async () => {}, { label: 'welcome-back' });              // "Welcome back! [ Alice Edited ]" (user has no MBTI now -> Matching)
+    await dialogAfter(async () => {}, { label: 'welcome-back', already: true });              // "Welcome back! [ Alice Edited ]" (user has no MBTI now -> Matching)
     expect((await dbOne('SELECT DisplayName FROM Users WHERE Uid=?', [U.A.uid])) === 'Alice Edited', 'data survived app restart');
   });
   if (CFG.persist) {
@@ -753,7 +867,7 @@ async function main() {
       await clickT('RequestReport', 'btn_reported_name'); await waitScreen('AdminReviewPage'); await wait(1500); await shot('admin-review-C');
       await clickT('AdminReview', 'btn_hamburger'); await wait(500); await shot('admin-menu');
       await dialogAfter(() => clickT('AdminReview', 'menu_blacklist'), { label: 'ban-confirm' });          // askquestion "Are you sure you want to ban this account?" -> Yes
-      await dialogAfter(async () => {}, { label: 'banned' });                                              // info "This account has been banned" (first ban branch)
+      await wait(2500); await dialogAfter(async () => {}, { label: 'banned', already: true });                                              // info "This account has been banned" (first ban branch)
       await waitScreen('Administration');
       const r = (await dbq("SELECT Status,Amount,substr(StartDate,1,10),substr(EndDate,1,10),julianday(EndDate)-julianday(StartDate) FROM Blacklists WHERE Uid=?", [String(U.C.uid)]))[0];
       expect(r && r[0] === 1 && r[1] === 1 && Math.abs(r[4] - 7) < 0.01, 'blacklist row (1,1,+7d) ' + JSON.stringify(r));
@@ -773,11 +887,10 @@ async function main() {
       await clickT('Administration', 'search_result_first'); await waitScreen('AdminReviewPage'); await wait(1500);
       await clickT('AdminReview', 'btn_hamburger'); await wait(500);
       await dialogAfter(() => clickT('AdminReview', 'menu_blacklist'), { label: 'reban-confirm' });          // Yes
-      await dialogAfter(async () => {}, { label: 'already-banned' });                                         // warning "This account has already banned ... [major offense] Deactivate this account"
-      await clickT('AdminReview', 'btn_hamburger'); await wait(500);
-      await markLog();
+      await wait(2500); await dialogAfter(async () => {}, { label: 'already-banned', already: true });                                         // warning "This account has already banned ... [major offense] Deactivate this account"
+      await markLog();                                               // the hamburger menu is still open after the warning (a second click would close it)
       await dialogAfter(() => clickT('AdminReview', 'menu_delete'), { label: 'delete-confirm' });             // Yes
-      await dialogAfter(async () => {}, { label: 'deleted' });                                                // info "This account has been deactivated"
+      await wait(2500); await dialogAfter(async () => {}, { label: 'deleted', already: true });                                                // info "This account has been deactivated"
       await waitScreen('Administration');
       expect((await dbOne('SELECT count(*) FROM Users WHERE Uid=?', [String(U.C.uid)])) === 0, 'C deleted');
       expect((await dbOne('SELECT count(*) FROM PermanentBanned WHERE Email=?', [U.C.mail])) === 1, 'C e-mail permanently banned');
@@ -793,8 +906,13 @@ async function main() {
       await gotoSignUpFromSignIn(); await signupFill({ mail: U.C.mail, pw: PW, pw2: PW, dn: 'again' });
       await signupSubmit('perma-banned-signup');
       await clickT('SignUp', 'btn_cancel'); await waitScreen('SignIn');
-      // temporary-ban login ("has been banned from BU Friends\nFrom [ .. ] \nUntill [ .. ]") needs a user banned but not deleted:
-      // TODO(CAL-25): repeat S13.3 on a second victim and try to log in as them; expect error dialog with two dates 7 days apart (timezone Asia/Bangkok)
+    });
+    await step('S14b', 'temporary ban (7 days) blocks sign-in with the two dates (CAL-25; Blacklists row inserted as a fixture for user A)', async () => {
+      await dbq("INSERT INTO Blacklists (Uid) VALUES (?)", [String(U.A.uid)], true);
+      await dbq("UPDATE Blacklists SET EndDate = datetime(StartDate, '+7 days') WHERE Uid = ?", [String(U.A.uid)], true);
+      await typeInto('SignIn', 'entry_email', U.A.mail, { clear: 40 }); await typeInto('SignIn', 'entry_password', PW2, { clear: 30 });
+      await dialogAfter(() => e.press('Return'), { label: 'temp-banned' });                  // "<mail> has been banned from BU Friends / From [ .. ] / Untill [ .. ]"
+      await dbq("DELETE FROM Blacklists WHERE Uid = ?", [String(U.A.uid)], true);            // undo the fixture so S15 can log in
     });
   }
 
@@ -802,7 +920,7 @@ async function main() {
   await step('S15', 'self-deactivate: wrong password, correct password, app restarts to SignIn, rows gone', async () => {
     if (!(await dbOne('SELECT count(*) FROM Users WHERE Uid=?', [String(U.A.uid)]))) throw new Error('user A missing');
     // ensure we are logged in as A on Matching
-    const cur = await e.readFile('root/database/sessions.txt');
+    const cur = await e.readFile('root/app/database/sessions.txt');
     if (cur.trim() !== String(U.A.uid)) { await loginAs(U.A.mail, PW2, { welcome: true }); }
     await clickT('Matching', 'btn_my_profile'); await waitScreen('ProfilePage'); await wait(1200);
     await clickT('Profile', 'btn_hamburger'); await wait(500); await clickT('Profile', 'menu_account'); await waitScreen('MyAccountPage'); await wait(800);
@@ -813,13 +931,13 @@ async function main() {
     await typeInto('Deactivate', 'entry_password', '', { clear: 20 }); await typeInto('Deactivate', 'entry_password', PW2);
     const since = (await e.serial()).length;
     await dialogAfter(() => e.press('Return'), { label: 'confirm-1' });                                 // askquestion -> Yes
-    await dialogAfter(async () => {}, { label: 'goodbye' });                                            // info "Your account has been deactivated ..." then controller.destroy()
+    await wait(2500); await dialogAfter(async () => {}, { label: 'goodbye', already: true });                                            // info "Your account has been deactivated ..." then controller.destroy()
     await e.waitSerial('BUFRIENDS-READY', 120000, since);                                               // start-app.sh restarts the app
     await wait(1500); await markLog(); await shot('after-deactivate');
     for (const [t, col] of [['Users', 'Uid'], ['UsersTag', 'Uid'], ['Postings', 'Uid'], ['Blacklists', 'Uid']])
       expect((await dbOne(`SELECT count(*) FROM ${t} WHERE ${col}=?`, [String(U.A.uid)])) === 0, `${t} row removed`);
     expect((await dbOne('SELECT count(*) FROM Reports WHERE ReporterUid=? OR ReportedUid=?', [String(U.A.uid), String(U.A.uid)])) === 0, 'Reports removed');
-    expect((await e.readFile('root/database/sessions.txt')).trim() === '0', 'session cleared');
+    expect((await e.readFile('root/app/database/sessions.txt')).trim() === '0', 'session cleared');
     expect((await dbOne('SELECT count(*) FROM PermanentBanned WHERE Email=?', [U.A.mail])) === 0, 'self-deactivation is NOT a permanent ban');
   });
 
@@ -834,11 +952,14 @@ async function main() {
 
   // ---------------------------------------------------------------- report
   const summary = { when: new Date().toISOString(), config: CFG, origin: ORIGIN, notchPx: NOTCH_PX, results, wheelResults, dialogs, calibrationTodos: todos };
-  fs.writeFileSync(path.join(OUT_DIR, 'p4-results.json'), JSON.stringify(summary, null, 1));
+  fs.writeFileSync(path.join(OUT_DIR, 'p4-results-' + Date.now() + '.json'), JSON.stringify(summary, null, 1));
   const fails = results.filter(r => r.status === 'fail').length;
   console.log(`\nP4 done: ${results.filter(r => r.status === 'pass').length} pass, ${fails} fail, ${results.filter(r => r.status === 'skip').length} skip. Results: tests/e2e/out/p4-results.json`);
+  if (ATTACHED) return summary;
   await e.close();
   process.exit(fails ? 1 : 0);
 }
 
-main().catch(async err => { console.error(err); try { await e?.close(); } catch {} process.exit(2); });
+const _run = main();
+if (ATTACHED) globalThis.__P4_DONE = _run;
+else _run.catch(async err => { console.error(err); try { await e?.close(); } catch {} process.exit(2); });

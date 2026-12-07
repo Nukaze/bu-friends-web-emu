@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '../..');
-export const SHOTS = path.join(ROOT, 'build/app/shots');
+export const SHOTS = process.env.E2E_SHOTS ? path.resolve(process.env.E2E_SHOTS) : path.join(ROOT, 'build/app/shots');
 const GUEST_W = 1024, GUEST_H = 768;
 
 export function serve(dir = path.join(ROOT, 'build/app'), port = 0) {
@@ -80,7 +80,7 @@ export class Emu {
       await this.page.waitForTimeout(delay);
     }
   }
-  async press(k) { await this.page.keyboard.press(k); }
+  async press(k) { await this.page.keyboard.press(({ Return: 'Enter', BackSpace: 'Backspace' })[k] || k); }
   async wheel(gx, gy, dy) { const p = await this.toClient(gx, gy); await this.page.mouse.move(p.x, p.y); await this.page.waitForTimeout(150); await this.page.mouse.wheel(0, dy); }
   async close() { await this.browser.close(); this.server.srv.close(); }
 }
