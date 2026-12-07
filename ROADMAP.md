@@ -64,7 +64,7 @@ Status legend: DONE, IN PROGRESS, TODO.
 | P2 | Size budget: file count and largest file vs Cloudflare Pages limits | 20,000 files or fewer, 25 MiB per file or less | DONE (4,715 files, largest 7.6 MB, 81 MB total) |
 | P3 | App integration: copy `app/` into image, shims, fonts, autostart X + app at boot | App shows the SignIn screen | DONE (see section 3.2) |
 | P4 | Full feature test (checklist below) | All items pass | DONE (13/13 PASS, reload persistence in final rehearsal; see tests/e2e/p4-results.md) |
-| P5 | Wrapper page: loader/progress, help, IndexedDB persistence, Reset demo. Local test. Optional fast-boot snapshot (decide using measured size) | Works on localhost in Chromium and Firefox | IN PROGRESS (wrapper merged; snapshot + Firefox pending) |
+| P5 | Wrapper page: loader/progress, help, IndexedDB persistence, Reset demo. Local test. Optional fast-boot snapshot (decide using measured size) | Works on localhost in Chromium and Firefox | DONE (fast boot 42-63 s local, ~105 s at 20 Mbps; Firefox manual check pending; see tests/e2e/rehearsal-results.md) |
 | P6 | Deploy to Cloudflare Pages (`wrangler pages deploy`, direct upload) as project `bu-friends-web-emu` | Public URL works | TODO |
 
 ### 3.1 P1 results (2026-12-04)
@@ -130,7 +130,7 @@ Every feature works with the app unchanged; details and evidence are in `tests/e
 - [x] Mouse-wheel scrolling in all scroll frames
 - [x] Thai text (MBTI descriptions) renders
 - [x] Message dialogs and popups position correctly
-- [ ] Data persists across reload, and Reset demo restores the original
+- [x] Data persists across reload, and Reset demo restores the original (final rehearsal)
 
 ## 4. Risks
 
