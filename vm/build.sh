@@ -21,5 +21,5 @@ mkdir -p "$OUT/www"
 cp build/smoke/www/libv86.js build/smoke/www/v86.wasm build/smoke/www/seabios.bin build/smoke/www/vgabios.bin "$OUT/www/"
 cp tools/e2e/test-page.html "$OUT/www/index.html"
 echo "files: $(ls "$OUT/rootfs-flat" | wc -l)"
-ls -lS "$OUT/rootfs-flat" | head -3
+ls -lS "$OUT/rootfs-flat" | head -3 || true   # head closes the pipe early (SIGPIPE 141 under pipefail)
 du -sh "$OUT/rootfs-flat"
