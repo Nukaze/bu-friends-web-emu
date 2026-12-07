@@ -51,10 +51,13 @@
   <p>BU Friends is a university project: a social app for finding friends by interests and MBTI personality, written in Python with Tkinter. This page runs the <b>original desktop app, unchanged</b>, inside an x86 PC emulator that runs entirely in your browser.</p>
   <h3>How to use</h3>
   <ul>
-    <li>Wait for the boot to finish (about 2 minutes the first time).</li>
+    <li>Wait for the boot to finish (usually under a minute with the fast-boot snapshot; a few minutes if it has to cold boot).</li>
     <li>Click <b>Sign up</b> in the app window and use any fake email ending in <code>@bumail.net</code>, for example <code>demo1@bumail.net</code>. No verification email is sent.</li>
     <li>Choose a password of at least 8 characters with both letters and digits.</li>
+    <li>After signing up, sign in once: the app remembers you (auto-login on your next visit) only after a sign-in.</li>
     <li>Click inside the screen to use the mouse and keyboard. The sample database already contains fake users to match with.</li>
+    <li>Be patient with sign up, sign in and password changes: the password hashing runs on an emulated CPU and can take up to ~40 seconds. The window may look frozen meanwhile.</li>
+    <li>If the mouse wheel stops scrolling after switching pages, move the pointer out of the screen and back in.</li>
     <li><b>Reset demo</b> wipes your saved data in this browser and reloads the original database.</li>
   </ul>
   <h3>Privacy</h3>

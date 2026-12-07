@@ -14,7 +14,8 @@
     SERIAL_SYNC: q.get("serialsync") !== "0",
     STATE_URLS: ["state.bin.zst", "state.bin"],            // optional fast-boot snapshots, first that answers HEAD 200 wins
     GUEST_W: 1024, GUEST_H: 768,
-    MEMORY: 512 * 1024 * 1024, VGA_MEMORY: 8 * 1024 * 1024,
+    MEMORY: 256 * 1024 * 1024,           // must equal the snapshot memory_size (tools/snapshot)
+    VGA_MEMORY: 8 * 1024 * 1024,
     CMDLINE: "rw root=host9p rootfstype=9p rootflags=trans=virtio,cache=loose modules=virtio_pci tsc=reliable",
     SKIP_BUTTON_AFTER_S: 240
   };
